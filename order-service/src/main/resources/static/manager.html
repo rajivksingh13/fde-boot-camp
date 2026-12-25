@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Refunds to approve</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121316);--panel:light-dark(#f5f5f3,#1b1d21);--ink:light-dark(#141517,#f0f0ee);--soft:light-dark(#5f6166,#a7a9af);--line:light-dark(#d9d9d5,#34373d);--ok:light-dark(#176b3a,#6fd39a)}
+*{box-sizing:border-box}body{margin:auto;max-width:720px;padding:24px 20px;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+h1{font-size:22px;margin:0 0 4px}p{margin:0 0 18px;color:var(--soft)}ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+li{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--panel);border-radius:12px;padding:12px 14px}li span{flex:1;min-width:180px}
+button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:9px;min-height:42px;padding:8px 14px;cursor:pointer}.yes{background:var(--ok);border-color:var(--ok);color:light-dark(#fff,#121316);font-weight:600}
+</style>
+</head>
+<body>
+<h1>Refunds to approve</h1>
+<p>The assistant asked for these. Nothing is paid until you decide.</p>
+<ul id="list" aria-live="polite"></ul>
+<script>
+const list = document.getElementById('list');
+const headers = { 'Content-Type': 'application/json', 'X-Staff': 'meena' };
+
+function message(text) {
+  const row = document.createElement('li');
+  row.textContent = text;
+  list.replaceChildren(row);
+}
+
+function button(text, css, refund, approve) {
+  const b = document.createElement('button');
+  b.textContent = text;
+  b.className = css;
+  b.onclick = async () => {
+    b.disabled = true;
+    await fetch(`/v1/staff/refunds/${refund.id}/decision`, { method: 'POST', headers, body: JSON.stringify({ approve }) });
+    load();
+  };
+  return b;
+}
+
+async function load() {
+  try {
+    const response = await fetch('/v1/staff/refunds', { headers });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const refunds = await response.json();
+    if (!refunds.length) return message('Nothing to decide at the moment.');
+    list.replaceChildren(...refunds.map(refund => {
+      const row = document.createElement('li');
+      const text = document.createElement('span');
+      text.textContent = `${refund.orderId}: ₹${refund.amountInr.toFixed(2)}`;
+      row.append(text, button('Reject', '', refund, false), button('Approve', 'yes', refund, true));
+      return row;
+    }));
+  } catch (error) {
+    message('Could not load the refunds: ' + error.message);
+  }
+}
+
+load();
+setInterval(() => { if (!document.activeElement?.matches('button')) load(); }, 5000);
+</script>
+</body>
+</html>

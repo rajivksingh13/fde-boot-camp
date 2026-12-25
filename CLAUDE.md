@@ -1,0 +1,68 @@
+# Pizza assistant
+
+Training project for forward deployed engineers. A chat assistant answers customers of a pizza chain. The readers are developers who are new to AI, so clear code matters more than clever code.
+
+## Commands
+
+On Windows use `.\gradlew`, elsewhere `./gradlew`.
+
+- All tests: `./gradlew test` (no database and no AI key needed)
+- One test class: `./gradlew :assistant:test --tests '*AskServiceTest'`
+- Database: `docker compose up -d` (PostgreSQL on localhost:5433)
+- Run: `./gradlew :order-service:bootRun` (8083) and `./gradlew :assistant:bootRun` (8082)
+- Real model: `AI_PROVIDER=gemini` and `GEMINI_API_KEY` in the file `.env`, with `GEMINI_MODEL` (light) and `GEMINI_STRONG_MODEL` (template: `.env.example`). Never print or commit `.env`.
+
+## Structure
+
+- `order-service`: orders and refunds, PostgreSQL, Flyway. Its API is described in `openapi/order-api.yaml`.
+  - `RefundService` holds the money rules. `static/manager.html` is the page where a manager approves.
+- `assistant`: the Ask API, the chat page (`static/index.html`) and the quality check (`static/quality.html`).
+  - `ask`: `AskService` decides who answers: `FixedAnswers` (code), `AnswerCache`, then the light or strong model, then a fallback text. `AskController` has `/v1/ask` (complete) and `/v1/ask/stream` (server-sent events). `Numbers` counts for `static/numbers.html`. `Conversations` is the memory, `PersonalData` hides private data before the model sees it.
+  - `model`: `AiModel` with `FakeModel` (default) and `GeminiModel` (Spring AI `ChatClient`). `ModelRouter` chooses the `Level`.
+  - `brand`: `Brands` says which customer belongs to which brand (settings in `application.yaml`).
+  - `tools`: what the model may do. A new `@Tool` class goes into `Toolbox` and into `GeminiModel`. `ToolLog` records the calls.
+  - `documents`: files from `resources/knowledge/{brand}/{public,staff}` become passages in PostgreSQL, schema `assistant`. `Documents` is the interface for the search.
+  - `orders`: `OrderClient`, the HTTP client for the order service.
+  - `resources/static/questions.txt`: the exam. `QuestionsTest` runs it with the fake model, `quality.html` with any model.
+
+## Versions
+
+Java 21, Gradle 8.14.3, Spring Boot 4.2.1, Spring AI 2.1.1. Spring Boot 4 differs from 3: the starter is `spring-boot-starter-webmvc`, Flyway has its own starter, and JSON uses Jackson 3 (`tools.jackson`). Spring AI 2 runs the tool loop inside `ChatClient`. Check the documentation of these versions before using an API from memory.
+
+## Rules
+
+1. The assistant never reads the order tables. It calls the order service. Its own tables are in the schema `assistant`.
+2. The customer never comes from the message or from the model. It is never a tool parameter.
+3. Money, permissions and limits are checked in Java, never only in a prompt. The model can request a refund, but there must never be a tool that approves one.
+4. Allergy questions are never answered by a model.
+5. If facts are missing, say so. Never let the model guess.
+6. Everything must work with `FakeModel`, without a key and without internet.
+7. Never log the text of a question, and never commit a key or a password.
+8. Change the contract in `openapi/` first, then the code, then the tests.
+9. Never edit a Flyway migration that has already run. Add a new one (`V2__...sql`).
+10. Each new behaviour gets a test, also for what must not happen, and a line in `questions.txt` if a customer can ask for it.
+11. Never change a prompt file that was in use. Add the next version and change `PROMPT_VERSION`.
+12. Documents for staff or for another brand never reach the model. The search filters by brand and audience in SQL.
+13. The brand comes from the signed-in customer, never from the question. It is part of every cache key.
+14. Only answers from documents may be cached, and only for a complete question (`AnswerCache.isComplete`). The model must not see the conversation when it writes such an answer. Never orders, refunds or allergies.
+
+## Simplified on purpose
+
+- `X-Customer` and `X-Staff` are stand-ins for a login. Both services listen only on 127.0.0.1 because of them. Don't open them to a network before JWT is in place.
+- The database password in `compose.yaml` and `application.yaml` is for the laptop only.
+
+## Next steps
+
+Day 2, still open:
+- Search by meaning: embeddings in pgvector (the image already contains it), behind the interface `Documents`
+- Dockerfiles for both services, and a pipeline that runs the tests
+- Retry and circuit breaker; traces in Splunk
+
+Day 3:
+- JWT login with roles instead of `X-Customer` and `X-Staff`
+- Checks for attacks and unsupported answers
+- Kafka: a price change reaches the assistant within seconds
+
+Nice to have:
+- A cache that also finds questions with the same meaning
+- A token budget for each brand, so one can't use up the quota of the other

@@ -1,0 +1,61 @@
+package com.pizza.assistant.tools;
+
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentSkipListSet;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+import com.pizza.assistant.RequestIdFilter;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
+
+/** What the AI did while it answered one question. It becomes the small line under the answer. */
+public class ToolLog {
+
+    private static final Logger log = LoggerFactory.getLogger(ToolLog.class);
+
+    private final List<String> calls = new CopyOnWriteArrayList<>();
+    private final Set<String> sources = new ConcurrentSkipListSet<>();
+    private volatile boolean unavailable;
+
+    private final String requestId = MDC.get(RequestIdFilter.KEY);
+
+    void called(String call) {
+        // While an answer is streamed, tools run on another thread. It must know the request ID too,
+        // or the logs of the two services could not be connected.
+        if (requestId != null) {
+            MDC.put(RequestIdFilter.KEY, requestId);
+        }
+        calls.add(call);
+        log.info("Tool call: {}", call);
+    }
+
+    void used(String source) {
+        sources.add(source);
+    }
+
+    void unavailable(String system, Exception e) {
+        unavailable = true;
+        log.warn("{} is not available", system, e);
+    }
+
+    /** True if the answer uses only our documents: no order, no refund, nothing about one customer. */
+    public boolean onlyDocuments() {
+        return !sources.isEmpty() && calls.stream().allMatch("searchDocuments"::equals);
+    }
+
+    public List<String> calls() {
+        return List.copyOf(calls);
+    }
+
+    /** The documents that the answer is based on. */
+    public List<String> sources() {
+        return List.copyOf(sources);
+    }
+
+    /** True if a system could not be reached. Then the facts are missing, and no answer can be trusted. */
+    public boolean unavailable() {
+        return unavailable;
+    }
+}

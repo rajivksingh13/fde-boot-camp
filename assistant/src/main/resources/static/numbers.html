@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Numbers</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121316);--panel:light-dark(#f5f5f3,#1b1d21);--ink:light-dark(#141517,#f0f0ee);--soft:light-dark(#5f6166,#a7a9af);--line:light-dark(#d9d9d5,#34373d);--ai:light-dark(#3a36e0,#8d8bff);--ok:light-dark(#176b3a,#6fd39a);--bad:light-dark(#b3261e,#ff9d94)}
+*{box-sizing:border-box}body{margin:auto;max-width:900px;padding:24px 20px;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 8px}p{margin:0 0 16px;color:var(--soft)}a{color:var(--ai)}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}th{color:var(--soft);font-weight:500}td:last-child{font-weight:600}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}label{display:block;color:var(--soft)}input{display:block;width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 12px;min-height:42px;margin-top:4px}
+output{display:block;background:var(--panel);border-radius:12px;padding:14px 16px;margin-top:16px}output b{font-size:22px;display:block}
+</style>
+</head>
+<body>
+<h1>Numbers</h1>
+<p>What the assistant did since its last start, compared with what the client asked for. <a href="/">Back to the chat</a></p>
+<table><thead><tr><th>Promise to the client</th><th>Target</th><th>Measured</th></tr></thead><tbody id="targets"></tbody></table>
+<h2>Who answered</h2>
+<table><tbody id="by"></tbody></table>
+<h2>What would all stores cost?</h2>
+<p>Uses the measured tokens per question, so ask a few questions first. Take the price from the price list of your model. The fake model only estimates tokens.</p>
+<div class="fields">
+  <label>Stores<input id="stores" type="number" min="1" value="420"></label>
+  <label>Questions per store and day<input id="each" type="number" min="1" value="60"></label>
+  <label>Price of 1 million tokens, in rupees<input id="price" type="number" min="0" step="any" placeholder="from the price list"></label>
+</div>
+<output id="cost"></output>
+<script>
+const $ = id => document.getElementById(id);
+const number = value => Math.round(value).toLocaleString('en-IN');
+let report = { questions: 0, answeredBy: {}, tokens: 0, slowFirstWordsMillis: 0 };
+
+function rows(body, lines) {
+  body.replaceChildren(...lines.map(cells => {
+    const row = document.createElement('tr');
+    row.append(...cells.map(cell => {
+      const td = document.createElement('td');
+      td.textContent = cell.text ?? cell;
+      if (cell.css) td.className = cell.css;
+      return td;
+    }));
+    return row;
+  }));
+}
+
+function show() {
+  const by = report.answeredBy, total = report.questions;
+  const models = (by['light model'] ?? 0) + (by['strong model'] ?? 0);
+  const free = (by.code ?? 0) + (by.cache ?? 0), failed = by.fallback ?? 0;
+  const measured = (value, good, enough) => enough ? { text: value, css: good ? 'ok' : 'bad' } : 'no data yet';
+  rows($('targets'), [
+    ['First words of an AI answer, 95 of 100 questions', 'within 2 seconds', measured((report.slowFirstWordsMillis / 1000).toFixed(1) + ' s', report.slowFirstWordsMillis <= 2000, models)],
+    ['Questions with a real answer', 'at least 99%', measured((100 * (total - failed) / total).toFixed(1) + '%', (total - failed) / total >= 0.99, total)],
+    ['Questions answered without tokens', 'at least 30%', measured((100 * free / total).toFixed(0) + '%', free / total >= 0.3, total)]
+  ]);
+  rows($('by'), total ? Object.entries(by).map(([who, count]) => [who, `${count} of ${total}`]) : [['Nobody yet', '0']]);
+
+  const perQuestion = total ? report.tokens / total : 0;
+  const tokens = perQuestion * $('stores').value * $('each').value * 30;
+  const price = $('price').value;
+  const big = document.createElement('b');
+  big.textContent = !total ? 'Ask a few questions first' : price ? `₹${number(tokens / 1e6 * price)} per month` : `${number(tokens)} tokens per month`;
+  $('cost').replaceChildren(big, `${number(perQuestion)} tokens per question on average, ${number($('stores').value * $('each').value * 30)} questions per month`);
+}
+
+async function load() {
+  try {
+    const response = await fetch('/v1/numbers');
+    if (response.ok) report = await response.json();
+  } finally {
+    show();
+  }
+}
+for (const id of ['stores', 'each', 'price']) $(id).oninput = show;
+load();
+setInterval(load, 5000);
+</script>
+</body>
+</html>

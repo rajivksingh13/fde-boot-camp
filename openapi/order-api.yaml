@@ -1,0 +1,138 @@
+openapi: 3.1.0
+info:
+  title: Order API
+  version: 1.1.0
+servers:
+  - url: http://localhost:8083
+paths:
+  /v1/orders:
+    get:
+      operationId: myOrders
+      summary: The latest orders of the customer, newest first
+      parameters:
+        - $ref: "#/components/parameters/Customer"
+      responses:
+        "200":
+          description: Up to 10 orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Order" }
+        "400": { description: The X-Customer header is missing }
+  /v1/orders/{id}:
+    get:
+      operationId: getOrder
+      summary: One order of the customer
+      parameters:
+        - $ref: "#/components/parameters/Customer"
+        - { name: id, in: path, required: true, schema: { type: string, examples: [ ORD-77 ] } }
+      responses:
+        "200":
+          description: The order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "400": { description: The X-Customer header is missing }
+        "404": { description: No such order for this customer }
+  /v1/refunds:
+    post:
+      operationId: requestRefund
+      summary: Ask for a refund. The same order never gets a second one, so it is safe to repeat the call.
+      parameters:
+        - $ref: "#/components/parameters/Customer"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ orderId ]
+              properties:
+                orderId: { type: string, examples: [ ORD-77 ] }
+      responses:
+        "200":
+          description: The refund, or the status that says why there is none
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Refund" }
+        "400": { description: The X-Customer header is missing }
+        "404": { description: No such order for this customer }
+    get:
+      operationId: myRefunds
+      summary: The refunds of the customer, newest first
+      parameters:
+        - $ref: "#/components/parameters/Customer"
+      responses:
+        "200":
+          description: Up to 10 refunds
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Refund" }
+  /v1/staff/refunds:
+    get:
+      operationId: pendingRefunds
+      summary: Refunds that wait for a manager
+      parameters:
+        - $ref: "#/components/parameters/Staff"
+      responses:
+        "200":
+          description: Oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Refund" }
+  /v1/staff/refunds/{id}/decision:
+    post:
+      operationId: decideRefund
+      summary: Approve or reject a refund
+      parameters:
+        - $ref: "#/components/parameters/Staff"
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ approve ]
+              properties:
+                approve: { type: boolean }
+      responses:
+        "204": { description: Done }
+        "409": { description: No such refund, or it is already decided }
+components:
+  parameters:
+    Staff:
+      name: X-Staff
+      in: header
+      required: true
+      description: A stand-in. A signed token with a role replaces it on Day 3.
+      schema: { type: string, examples: [ meena ] }
+    Customer:
+      name: X-Customer
+      in: header
+      required: true
+      description: A stand-in. A signed token replaces it on Day 3.
+      schema: { type: string, examples: [ asha ] }
+  schemas:
+    Order:
+      type: object
+      required: [ id, item, status, minutesLate, totalInr ]
+      properties:
+        id: { type: string }
+        item: { type: string }
+        status: { type: string, enum: [ PLACED, BAKING, ON_THE_WAY, DELIVERED ] }
+        minutesLate: { type: integer, minimum: 0 }
+        totalInr: { type: number }
+    Refund:
+      type: object
+      required: [ id, orderId, amountInr, status ]
+      properties:
+        id: { type: [ integer, "null" ], description: Empty if no refund was created }
+        orderId: { type: string }
+        amountInr: { type: number }
+        status: { type: string, enum: [ PENDING, APPROVED, REJECTED, NOT_LATE_ENOUGH, NEEDS_A_PERSON ] }

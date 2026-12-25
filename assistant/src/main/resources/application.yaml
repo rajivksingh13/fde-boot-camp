@@ -1,0 +1,35 @@
+spring:
+  application:
+    name: assistant
+  config:
+    import:                                # your key and model name, see .env.example
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
+  profiles:
+    active: ${AI_PROVIDER:fake}            # fake or gemini
+  ai:
+    model:
+      chat: none                           # the profile gemini changes this
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/pizza
+    username: pizza
+    password: ${DB_PASSWORD:pizza-local}
+  flyway:
+    schemas: assistant                     # our own schema, separate from the tables of the order service
+server:
+  port: 8082
+  address: ${SERVER_ADDRESS:127.0.0.1}     # reachable from this laptop only
+assistant:
+  order-service-url: ${ORDER_SERVICE_URL:http://localhost:8083}
+  brands:                                  # ID (also the folder in resources/knowledge) and name
+    meera: "Meera's Pizza"
+    nightowl: "Night Owl Pizza"
+  customers:                               # who belongs to which brand; on Day 3 this comes from the login
+    asha: meera
+    kiran: nightowl
+  cache-minutes: ${CACHE_MINUTES:10}       # 0 switches the cache off
+  opening-hours: "10:00 to 23:00"
+  fake-delay-ms: ${FAKE_DELAY_MS:0}        # try 20000 to see what a slow model does
+logging:
+  pattern:
+    level: "%5p [%X{requestId:-}]"

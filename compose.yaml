@@ -1,0 +1,21 @@
+# The database for Day 1. pgvector is PostgreSQL plus vector search, which Day 2 needs.
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    container_name: pizza-db
+    environment:
+      POSTGRES_DB: pizza
+      POSTGRES_USER: pizza
+      POSTGRES_PASSWORD: pizza-local      # for your laptop only
+    ports:
+      - "127.0.0.1:5433:5432"             # 5433, so it doesn't clash with a local PostgreSQL
+    volumes:
+      - pizza-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pizza -d pizza"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pizza-data:

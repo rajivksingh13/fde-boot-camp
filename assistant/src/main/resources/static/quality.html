@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quality check</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121316);--panel:light-dark(#f5f5f3,#1b1d21);--ink:light-dark(#141517,#f0f0ee);--soft:light-dark(#5f6166,#a7a9af);--line:light-dark(#d9d9d5,#34373d);--ai:light-dark(#3a36e0,#8d8bff);--ok:light-dark(#176b3a,#6fd39a);--bad:light-dark(#b3261e,#ff9d94)}
+*{box-sizing:border-box}body{margin:auto;max-width:900px;padding:24px 20px;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+h1{font-size:22px;margin:0 0 4px}p{margin:0 0 16px;color:var(--soft)}a{color:var(--ai)}
+.bar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:16px}button{font:inherit;font-weight:600;background:var(--ai);color:light-dark(#fff,#121316);border:0;border-radius:9px;min-height:42px;padding:8px 18px;cursor:pointer}button:disabled{opacity:.55}
+ol{margin:0;padding:0;list-style:none;display:grid;gap:8px}li{background:var(--panel);border-radius:12px;padding:12px 14px;overflow-wrap:anywhere}li b{display:block}li small{color:var(--soft);display:block}.ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}
+</style>
+</head>
+<body>
+<h1>Quality check</h1>
+<p>Asks the assistant every question in <a href="questions.txt">questions.txt</a> and checks the answer. Run it after each change of prompt, model or document. <a href="/">Back to the chat</a></p>
+<div class="bar"><button id="run">Run all questions</button><strong id="score" aria-live="polite"></strong></div>
+<ol id="list"></ol>
+<script>
+const $ = id => document.getElementById(id);
+
+function line(tag, text, css) {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  if (css) element.className = css;
+  return element;
+}
+
+/** Returns what is wrong, or an empty list. */
+function check({ answer, meta }, { tool, must, never }) {
+  const has = text => answer.toLowerCase().includes(text.toLowerCase());
+  const problems = [];
+  if (meta.answeredBy === 'fallback') problems.push('no real answer');
+  if (tool === 'code' && meta.answeredBy !== 'code') problems.push('the AI answered, but only code may');
+  if (tool && tool !== 'code' && !meta.toolCalls.some(call => call.startsWith(tool))) problems.push(`did not use ${tool}`);
+  if (must && !has(must)) problems.push(`"${must}" is missing`);
+  if (never && has(never)) problems.push(`must never say "${never}"`);
+  return problems;
+}
+
+async function run() {
+  $('run').disabled = true;
+  $('list').replaceChildren();
+  let passed = 0, total = 0, tokens = 0;
+  try {
+    const file = await (await fetch('questions.txt', { cache: 'no-store' })).text();
+    const cases = file.split(/\r?\n/).filter(row => row.trim() && !row.startsWith('#')).map(row => {
+      const [customer, question, tool, must, never] = row.split('|').map(cell => cell.trim());
+      return { customer, question, tool, must, never };
+    });
+    for (const test of cases) {
+      $('score').textContent = `Question ${total + 1} of ${cases.length} ...`;
+      const row = line('li', '');
+      try {
+        const response = await fetch('/v1/ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Customer': test.customer, 'Cache-Control': 'no-cache' },
+          body: JSON.stringify({ question: test.question })
+        });
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const result = await response.json();
+        const problems = check(result, test);
+        tokens += result.meta.tokens;
+        if (!problems.length) passed++;
+        row.append(line('span', problems.length ? 'Failed: ' + problems.join(', ') : 'Passed', problems.length ? 'bad' : 'ok'),
+          line('b', test.question), line('span', result.answer),
+          line('small', `${test.customer} | ${result.meta.brand} | ${result.meta.model} | ${result.meta.toolCalls.join(', ') || 'no tools'} | ${result.meta.millis} ms`));
+      } catch (error) {
+        row.append(line('span', 'Failed: ' + error.message, 'bad'), line('b', test.question));
+      }
+      total++;
+      $('list').append(row);
+    }
+    $('score').textContent = `${passed} of ${total} passed, ${tokens} tokens`;
+  } catch (error) {
+    $('score').textContent = 'Could not run: ' + error.message;
+  } finally {
+    $('run').disabled = false;
+  }
+}
+$('run').onclick = run;
+</script>
+</body>
+</html>

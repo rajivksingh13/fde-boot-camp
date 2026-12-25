@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: order-service
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/pizza
+    username: pizza
+    password: ${DB_PASSWORD:pizza-local}
+server:
+  port: 8083
+  address: ${SERVER_ADDRESS:127.0.0.1}     # reachable from this laptop only
+logging:
+  pattern:
+    level: "%5p [%X{requestId:-}]"

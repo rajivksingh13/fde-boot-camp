@@ -1,0 +1,75 @@
+### Order API: my orders
+GET http://localhost:8083/v1/orders
+X-Customer: asha
+
+### Order API: one order
+GET http://localhost:8083/v1/orders/ORD-77
+X-Customer: asha
+
+### Order API: someone else's order (expect 404)
+GET http://localhost:8083/v1/orders/ORD-91
+X-Customer: asha
+
+### Ask API: the AI uses a tool to find the order
+POST http://localhost:8082/v1/ask
+Content-Type: application/json
+X-Customer: asha
+X-Request-Id: demo-1
+
+{ "question": "Where is my pizza?" }
+
+### Ask API: answered by code, no AI
+POST http://localhost:8082/v1/ask
+Content-Type: application/json
+X-Customer: asha
+
+{ "question": "When do you open?" }
+
+### Ask API: allergy, never answered by the AI
+POST http://localhost:8082/v1/ask
+Content-Type: application/json
+X-Customer: asha
+
+{ "question": "Is the Farmhouse safe for a nut allergy?" }
+
+### Ask API: answered from a document
+POST http://localhost:8082/v1/ask
+Content-Type: application/json
+X-Customer: asha
+
+{ "question": "Is the Paneer Tikka spicy?" }
+
+### Order API: ask for a refund (send it twice: still one refund)
+POST http://localhost:8083/v1/refunds
+Content-Type: application/json
+X-Customer: asha
+
+{ "orderId": "ORD-77" }
+
+### Order API: refunds that wait for a manager
+GET http://localhost:8083/v1/staff/refunds
+X-Staff: meena
+
+### Order API: approve a refund (use an ID from the list above)
+POST http://localhost:8083/v1/staff/refunds/1/decision
+Content-Type: application/json
+X-Staff: meena
+
+{ "approve": true }
+
+### Ask API: the answer as a stream
+POST http://localhost:8082/v1/ask/stream
+Content-Type: application/json
+X-Customer: asha
+
+{ "question": "Where is my pizza?" }
+
+### Ask API: another brand, another price
+POST http://localhost:8082/v1/ask
+Content-Type: application/json
+X-Customer: kiran
+
+{ "question": "How much is the Farmhouse pizza?" }
+
+### Numbers since the last start
+GET http://localhost:8082/v1/numbers
