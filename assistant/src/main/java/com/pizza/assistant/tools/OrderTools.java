@@ -30,7 +30,7 @@ public class OrderTools {
     @Tool(description = "Status, delay and price of one order of the signed-in customer. The order number looks like ORD-77.")
     public Result orderStatus(String orderNumber) {
         String id = normalise(orderNumber);
-        log.called("orderStatus(" + id + ")");
+        log.calledOrders("orderStatus(" + id + ")");
         if (!isValid(id)) {
             return new Result(false, "This is not a valid order number", List.of());
         }
@@ -45,7 +45,7 @@ public class OrderTools {
 
     @Tool(description = "The latest orders of the signed-in customer, newest first. Use it if the customer gives no order number.")
     public Result myOrders() {
-        log.called("myOrders()");
+        log.calledOrders("myOrders()");
         try {
             List<Order> orders = client.findAll(customer);
             return new Result(!orders.isEmpty(), orders.isEmpty() ? "This customer has no orders" : "Found", orders);

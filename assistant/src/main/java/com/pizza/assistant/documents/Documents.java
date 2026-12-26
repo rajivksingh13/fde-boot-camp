@@ -2,9 +2,9 @@ package com.pizza.assistant.documents;
 
 import java.util.List;
 
-/** Finds the passages that help to answer a question. Later you can replace the search without touching the rest. */
+/** Finds the passages that help to answer a question. There are two ways to search: by words and by meaning. */
 public interface Documents {
 
-    /** Best match first. Only passages of this brand that a customer may read. */
-    List<Passage> search(String brand, String question);
+    /** Best match first. Only passages that this person may read. */
+    List<Passage> search(Reader reader, String question);
 }

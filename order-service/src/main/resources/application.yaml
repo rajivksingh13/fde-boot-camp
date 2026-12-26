@@ -1,6 +1,18 @@
 spring:
   application:
     name: order-service
+  ai:
+    mcp:
+      server:                              # the second door to this service, for AI apps
+        name: pizza-orders
+        version: 1.0.0
+        protocol: MODERN                   # MCP version 2026-07-28: no handshake, no session
+        modern:
+          mcp-endpoint: /mcp
+        capabilities:                      # we offer tools only
+          resource: false
+          prompt: false
+          completion: false
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/pizza
     username: pizza
@@ -9,5 +21,10 @@ server:
   port: 8083
   address: ${SERVER_ADDRESS:127.0.0.1}     # reachable from this laptop only
 logging:
+  structured:
+    format:
+      file: logstash                       # one JSON object per line, for Splunk
+  file:
+    name: ${LOG_DIR:${user.home}/pizza-logs}/order-service.json
   pattern:
     level: "%5p [%X{requestId:-}]"

@@ -8,16 +8,18 @@ import java.util.function.Consumer;
 
 import com.pizza.assistant.RequestIdFilter;
 import com.pizza.assistant.brand.Brands;
-import com.pizza.assistant.documents.Documents;
+import com.pizza.assistant.documents.Reader;
 import com.pizza.assistant.model.AiModel;
 import com.pizza.assistant.model.Level;
 import com.pizza.assistant.model.ModelRouter;
+import com.pizza.assistant.model.SafeModels;
 import com.pizza.assistant.model.Turn;
-import com.pizza.assistant.orders.OrderClient;
 import com.pizza.assistant.tools.Toolbox;
+import com.pizza.assistant.tools.ToolboxFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /** Decides who answers, the cheapest first: fixed code, cache, light model, strong model. */
@@ -33,7 +35,7 @@ public class AskService {
                       Consumer<String> onText) {
     }
 
-    static final String PROMPT_VERSION = "v3";
+    static final String PROMPT_VERSION = "v4";
     static final String FACTS_MISSING =
             "I can't reach our systems at the moment, and I don't want to guess. Please try again in a few minutes.";
     static final String MODEL_DOWN =
@@ -45,26 +47,27 @@ public class AskService {
     private final FixedAnswers fixed;
     private final AnswerCache cache;
     private final ModelRouter router;
-    private final AiModel model;
-    private final OrderClient orders;
-    private final Documents documents;
+    private final SafeModels models;
+    private final String version;
+    private final ToolboxFactory toolboxes;
     private final Conversations conversations;
 
-    public AskService(Brands brands, FixedAnswers fixed, AnswerCache cache, ModelRouter router, AiModel model,
-                      OrderClient orders, Documents documents, Conversations conversations) {
+    public AskService(Brands brands, FixedAnswers fixed, AnswerCache cache, ModelRouter router, SafeModels models,
+                      ToolboxFactory toolboxes, Conversations conversations,
+                      @Value("${assistant.version:1}") String version) {
         this.brands = brands;
         this.fixed = fixed;
         this.cache = cache;
         this.router = router;
-        this.model = model;
-        this.orders = orders;
-        this.documents = documents;
+        this.models = models;
+        this.version = version;
+        this.toolboxes = toolboxes;
         this.conversations = conversations;
     }
 
     public Answer ask(Ask ask) {
-        String brand = brands.of(ask.customer());
-        Work work = new Work(brand, ask.onText(), Toolbox.forCustomer(ask.customer(), brand, orders, documents));
+        Reader reader = brands.readerOf(ask.customer());
+        Work work = new Work(reader.brand(), ask.onText(), toolboxes.forPerson(ask.customer(), reader));
 
         Optional<String> known = fixed.find(ask.question());
         if (known.isPresent()) {
@@ -75,7 +78,7 @@ public class AskService {
         Level level = router.choose(question);
         // A complete, easy question has the same answer for everybody, so it doesn't need the conversation.
         boolean forEverybody = level == Level.LIGHT && AnswerCache.isComplete(question);
-        Optional<String> cached = forEverybody && ask.useCache() ? cache.find(brand, question) : Optional.empty();
+        Optional<String> cached = forEverybody && ask.useCache() ? cache.find(reader, question) : Optional.empty();
         if (cached.isPresent()) {
             conversations.remember(ask.customer(), ask.conversationId(), new Turn(question, cached.get()));
             return work.answer(cached.get(), "cache");
@@ -84,7 +87,8 @@ public class AskService {
         List<Turn> history = forEverybody ? List.of() : conversations.history(ask.customer(), ask.conversationId());
         AiModel.Reply reply;
         try {
-            reply = askModel(new AiModel.Request(question, brands.name(brand), history, level, work.tools), work);
+            reply = work.call(models, new AiModel.Request(question, brands.name(reader.brand()),
+                    reader.staff() ? "a store manager" : "a customer", history, level, work.tools));
         } catch (UncheckedIOException e) {
             throw e; // the customer closed the page
         } catch (RuntimeException e) {
@@ -97,29 +101,14 @@ public class AskService {
         }
 
         if (forEverybody && work.tools.log().onlyDocuments()) {
-            cache.remember(brand, question, reply.text());
+            cache.remember(reader, question, reply.text());
         }
         conversations.remember(ask.customer(), ask.conversationId(), new Turn(question, reply.text()));
         return work.answer(reply.text(), "model");
     }
 
-    /** If the chosen model fails before it has written anything, the other one tries. */
-    private AiModel.Reply askModel(AiModel.Request request, Work work) {
-        try {
-            return work.call(model, request);
-        } catch (UncheckedIOException e) {
-            throw e;
-        } catch (RuntimeException e) {
-            if (work.firstWords > 0) {
-                throw e;
-            }
-            log.warn("The {} model failed, trying the other one: {}", request.level(), String.valueOf(e.getMessage()));
-            return work.call(model, request.with(request.level().other()));
-        }
-    }
-
     /** What we know about one question while we work on it. */
-    private static final class Work {
+    private final class Work {
 
         private final long start = System.nanoTime();
         private final String brand;
@@ -136,24 +125,30 @@ public class AskService {
             this.tools = tools;
         }
 
-        AiModel.Reply call(AiModel model, AiModel.Request request) {
-            AiModel.Reply reply = onText == null ? model.answer(request) : model.stream(request, text -> {
+        AiModel.Reply call(SafeModels models, AiModel.Request request) {
+            SafeModels.Result result = models.call(request, onText == null ? null : text -> {
                 if (firstWords == 0) {
                     firstWords = Math.max(1, millis());
                 }
                 onText.accept(text);
             });
-            level = request.level();
-            modelName = reply.model();
-            tokens = reply.tokens();
-            return reply;
+            level = result.level();
+            modelName = result.reply().model();
+            tokens = result.reply().tokens();
+            return result.reply();
         }
 
         Answer answer(String text, String by) {
             long millis = millis();
-            // The question is not logged, because it may contain personal data.
-            log.info("Answered by {}, brand {}, model {}, {} tokens, {} ms", by, brand, modelName, tokens, millis);
-            return new Answer(text, new Answer.Meta(MDC.get(RequestIdFilter.KEY), brand, by,
+            // One line with everything we need to explain this answer later. In the JSON log, each value is a field.
+            // The question itself is not logged, because it may contain personal data.
+            log.atInfo().addKeyValue("answeredBy", by).addKeyValue("brand", brand).addKeyValue("model", modelName)
+                    .addKeyValue("prompt", PROMPT_VERSION).addKeyValue("version", version)
+                    .addKeyValue("tools", String.join(", ", tools.log().calls()))
+                    .addKeyValue("documents", String.join(", ", tools.log().sources()))
+                    .addKeyValue("tokens", tokens).addKeyValue("millis", millis)
+                    .log("Answered by {}, model {}, {} tokens, {} ms", by, modelName, tokens, millis);
+            return new Answer(text, new Answer.Meta(MDC.get(RequestIdFilter.KEY), version, brand, by,
                     level == null ? "none" : level.name().toLowerCase(Locale.ROOT), modelName, PROMPT_VERSION,
                     tools.log().calls(), tools.log().sources(), tokens, firstWords > 0 ? firstWords : millis, millis));
         }

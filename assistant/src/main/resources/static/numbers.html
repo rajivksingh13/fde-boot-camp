@@ -10,7 +10,7 @@
 h1{font-size:22px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 8px}p{margin:0 0 16px;color:var(--soft)}a{color:var(--ai)}
 table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}th{color:var(--soft);font-weight:500}td:last-child{font-weight:600}
 .ok{color:var(--ok)}.bad{color:var(--bad)}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}label{display:block;color:var(--soft)}input{display:block;width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 12px;min-height:42px;margin-top:4px}
-output{display:block;background:var(--panel);border-radius:12px;padding:14px 16px;margin-top:16px}output b{font-size:22px;display:block}
+button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:9px;min-height:40px;padding:6px 14px;cursor:pointer}output{display:block;background:var(--panel);border-radius:12px;padding:14px 16px;margin-top:16px}output b{font-size:22px;display:block}
 </style>
 </head>
 <body>
@@ -19,6 +19,11 @@ output{display:block;background:var(--panel);border-radius:12px;padding:14px 16p
 <table><thead><tr><th>Promise to the client</th><th>Target</th><th>Measured</th></tr></thead><tbody id="targets"></tbody></table>
 <h2>Who answered</h2>
 <table><tbody id="by"></tbody></table>
+<section id="models" hidden>
+<h2>Is the AI working?</h2>
+<p>Break a model for a demo, and ask a question in the chat. The breaker opens after 3 failures, and tries again after 30 seconds.</p>
+<table><tbody id="states"></tbody></table>
+</section>
 <h2>What would all stores cost?</h2>
 <p>Uses the measured tokens per question, so ask a few questions first. Take the price from the price list of your model. The fake model only estimates tokens.</p>
 <div class="fields">
@@ -65,7 +70,29 @@ function show() {
   $('cost').replaceChildren(big, `${number(perQuestion)} tokens per question on average, ${number($('stores').value * $('each').value * 30)} questions per month`);
 }
 
+async function loadModels(change) {
+  try {
+    const response = await (change ?? fetch('demo/models'));
+    if (!response.ok) return;
+    const states = await response.json();
+    $('models').hidden = false;
+    $('states').replaceChildren(...Object.entries(states).map(([level, state]) => {
+      const row = document.createElement('tr'), broken = state.startsWith('switched off');
+      const button = document.createElement('button');
+      button.textContent = broken ? 'Repair it' : 'Break it';
+      button.onclick = () => loadModels(fetch('demo/models/' + level, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ broken: !broken }) }));
+      for (const cell of [level + ' model', state, button]) {
+        const td = document.createElement('td');
+        td.append(cell);
+        row.append(td);
+      }
+      return row;
+    }));
+  } catch { /* the switch exists only for the training */ }
+}
+
 async function load() {
+  loadModels();
   try {
     const response = await fetch('/v1/numbers');
     if (response.ok) report = await response.json();

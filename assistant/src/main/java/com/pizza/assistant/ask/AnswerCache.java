@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
+import com.pizza.assistant.documents.Reader;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -14,7 +15,7 @@ import org.springframework.stereotype.Component;
 /**
  * Remembers answers about menu, delivery and rules, so the same question costs tokens only once.
  * It works for all customers of a brand, so three rules keep private data out:
- * the answer used only documents, the model didn't see the conversation, and the brand is part of the key.
+ * the answer used only documents, the model didn't see the conversation, and the brand and the role are part of the key.
  * In memory only: it is empty after a restart. With several instances you would use Redis.
  */
 @Component
@@ -52,15 +53,15 @@ public class AnswerCache {
         this.lifeNanos = life.toNanos();
     }
 
-    public synchronized Optional<String> find(String brand, String question) {
-        Entry entry = entries.get(key(brand, question));
+    public synchronized Optional<String> find(Reader reader, String question) {
+        Entry entry = entries.get(key(reader, question));
         return entry == null || entry.expiresAt() - System.nanoTime() <= 0
                 ? Optional.empty() : Optional.of(entry.answer());
     }
 
     /** Call it only for a complete question, answered from documents, without the conversation. */
-    public synchronized void remember(String brand, String question, String answer) {
-        entries.put(key(brand, question), new Entry(answer, System.nanoTime() + lifeNanos));
+    public synchronized void remember(Reader reader, String question, String answer) {
+        entries.put(key(reader, question), new Entry(answer, System.nanoTime() + lifeNanos));
     }
 
     /**
@@ -73,8 +74,8 @@ public class AnswerCache {
                 && !NEEDS_THE_CONVERSATION.matcher(text).find();
     }
 
-    private static String key(String brand, String question) {
-        return brand + "/" + simple(question);
+    private static String key(Reader reader, String question) {
+        return reader.brand() + (reader.staff() ? "/staff/" : "/") + simple(question);
     }
 
     /** "Is the Paneer Tikka spicy?" and "is the paneer tikka  spicy" are the same question. */

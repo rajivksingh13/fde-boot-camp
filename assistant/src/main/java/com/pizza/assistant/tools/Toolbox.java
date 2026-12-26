@@ -1,17 +1,29 @@
 package com.pizza.assistant.tools;
 
-import com.pizza.assistant.documents.Documents;
-import com.pizza.assistant.orders.OrderClient;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Supplier;
+
+import org.springframework.ai.tool.ToolCallback;
 
 /**
- * Everything the AI may do for one question of one customer of one brand. A new toolbox is made for each question.
- * To give the AI a new ability, write a class with a @Tool method and add it here and in GeminiModel.
+ * Everything the AI may do for one question of one person. To give the AI a new ability, write a class with a
+ * {@code @Tool} method and add it here, or add an {@code @McpTool} to the order service.
+ *
+ * @param shared the tools that the order service offers through MCP; empty with ORDER_TOOLS=rest
  */
-public record Toolbox(OrderTools orders, RefundTools refunds, DocumentTools documents, ToolLog log) {
+public record Toolbox(OrderTools orders, RefundTools refunds, DocumentTools documents,
+                      Supplier<List<ToolCallback>> shared, ToolLog log) {
 
-    public static Toolbox forCustomer(String customer, String brand, OrderClient orders, Documents documents) {
-        ToolLog log = new ToolLog();
-        return new Toolbox(new OrderTools(orders, customer, log), new RefundTools(orders, customer, log),
-                new DocumentTools(documents, brand, log), log);
+    /** What a real model gets: the shared tools if there are any, or else our own. */
+    public Object[] forModel() {
+        List<Object> tools = new ArrayList<>();
+        shared.get().forEach(tool -> tools.add(new LoggedTool(tool, log)));
+        if (tools.isEmpty()) {
+            tools.add(orders);
+            tools.add(refunds);
+        }
+        tools.add(documents);
+        return tools.toArray();
     }
 }

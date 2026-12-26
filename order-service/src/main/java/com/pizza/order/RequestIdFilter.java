@@ -36,7 +36,7 @@ public class RequestIdFilter extends OncePerRequestFilter {
         try {
             chain.doFilter(request, response);
         } finally {
-            if (request.getRequestURI().startsWith("/v1/")) {
+            if (request.getRequestURI().startsWith("/v1/") || request.getRequestURI().equals("/mcp")) {
                 log.info("{} {} -> {} in {} ms", request.getMethod(), request.getRequestURI(),
                         response.getStatus(), (System.nanoTime() - start) / 1_000_000);
             }

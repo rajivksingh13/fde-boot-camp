@@ -50,6 +50,19 @@ public class RefundService {
         });
     }
 
+    /** The status in words, so that an AI doesn't have to interpret it. */
+    public String explain(Refund refund) {
+        String what = refund.amountInr() + " rupees for order " + refund.orderId();
+        return switch (refund.status()) {
+            case "PENDING" -> "The refund of " + what + " waits for a manager. It is not approved yet.";
+            case "APPROVED" -> "A manager has approved the refund of " + what + ".";
+            case "REJECTED" -> "A manager has rejected the refund of " + what + ".";
+            case "NOT_LATE_ENOUGH" -> "No refund: order " + refund.orderId() + " is not " + MINUTES_LATE + " minutes late.";
+            case "NEEDS_A_PERSON" -> "This refund is too large for the assistant. Please call the store.";
+            default -> "The refund status is unknown. Please call the store.";
+        };
+    }
+
     public List<Refund> ofCustomer(String customer) {
         return refunds.findAll(customer);
     }

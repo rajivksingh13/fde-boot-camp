@@ -6,10 +6,22 @@ spring:
       - optional:file:.env[.properties]
       - optional:file:../.env[.properties]
   profiles:
-    active: ${AI_PROVIDER:fake}            # fake or gemini
+    active:
+      - ${AI_PROVIDER:fake}                # fake or gemini
+      - tools-${ORDER_TOOLS:rest}          # rest: our own tool code, mcp: the tools of the order service
+      - search-${SEARCH:words}             # words: the same words, meaning: vectors
   ai:
     model:
-      chat: none                           # the profile gemini changes this
+      chat: none                           # the profile gemini changes both
+      embedding:
+        text: none
+    google:
+      genai:
+        embedding:
+          api-key: ${GEMINI_API_KEY:not-used}   # the library wants a value, even when it is switched off
+    mcp:
+      client:
+        enabled: false                     # the profile tools-mcp changes this
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/pizza
     username: pizza
@@ -27,9 +39,18 @@ assistant:
   customers:                               # who belongs to which brand; on Day 3 this comes from the login
     asha: meera
     kiran: nightowl
+  staff:                                   # they also see the documents for staff
+    ravi: meera
+  version: ${APP_VERSION:1}                # shown in each answer, for the canary release
+  demo: ${DEMO:true}                       # the switch "break the model"; false in production
   cache-minutes: ${CACHE_MINUTES:10}       # 0 switches the cache off
   opening-hours: "10:00 to 23:00"
   fake-delay-ms: ${FAKE_DELAY_MS:0}        # try 20000 to see what a slow model does
 logging:
+  structured:
+    format:
+      file: logstash                       # one JSON object per line, for Splunk
+  file:
+    name: ${LOG_DIR:${user.home}/pizza-logs}/${LOG_NAME:assistant}.json
   pattern:
     level: "%5p [%X{requestId:-}]"

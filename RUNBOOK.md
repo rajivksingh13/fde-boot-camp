@@ -1,0 +1,28 @@
+# Runbook: something is wrong with the assistant
+
+Stay calm, and work from top to bottom. First help the customers, then look for the cause.
+
+| Minute | Do this | How |
+|---|---|---|
+| 0 | **What do customers see?** Ask one question yourself | http://localhost:8082 |
+| 2 | **What has changed?** Most problems start with a change | `git log -5 --oneline`, the version in the line under the answer |
+| 5 | **Stop the damage** | See the table below |
+| 10 | **Tell the client**, even if you don't know the cause yet | See the text below |
+| 15 | **Find the cause** with the request ID of one bad answer | Splunk, or the search in the log files |
+| Next day | **Make sure that it can't happen again** | A new line in `questions.txt`, so the release gate finds it |
+
+## Stop the damage
+
+| You see | It is probably | Do this |
+|---|---|---|
+| "Our assistant is not available" | Both models fail | Look at **Numbers**. Check the key and the quota. Until then: `AI_PROVIDER=fake` keeps order questions working |
+| "I can't reach our systems" | The order service or the database is down | `docker compose ps`, then start the missing part |
+| Wrong prices | An old or wrong document | Correct the file in `knowledge`, restart |
+| Strange answers since the last release | The new version | Rollback: send all questions to the old copy, see `gateway/default.conf` |
+| The bill or the tokens jump | Long prompts, a loop, or one customer | Look at the tokens for each question, lower the rate limit |
+
+## Message to the client
+
+> Since 8:05 pm, some answers of the chat assistant are wrong. Orders are not affected. We went back to the previous version at 8:15 pm, and the answers are correct again. We are looking for the cause and will write to you by 10 am tomorrow.
+
+It says what happened, what it means for the client, what you did, and when they hear from you again.

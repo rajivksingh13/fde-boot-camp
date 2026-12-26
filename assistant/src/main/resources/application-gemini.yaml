@@ -1,14 +1,26 @@
 # Active with the profile "gemini". Key and model name come from the file .env, or from environment variables.
 spring:
   ai:
+    retry:                                 # the default is 10 attempts with long pauses: nobody waits that long
+      max-attempts: 2
+      backoff:
+        initial-interval: 500ms
     model:
       chat: google-genai
+      embedding:
+        text: google-genai                 # used only with SEARCH=meaning
     google:
       genai:
         api-key: ${GEMINI_API_KEY}
+        embedding:
+          text:
+            model: ${GEMINI_EMBEDDING_MODEL:gemini-embedding-001}
+            dimensions: 768                # must match the column in V3__vectors.sql
         chat:
           model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
 assistant:
   models:
     light: ${GEMINI_MODEL:gemini-3.5-flash-lite}          # easy questions, and the backup for the strong model
     strong: ${GEMINI_STRONG_MODEL:gemini-3.8-flash}       # hard questions, and the backup for the light model
+    call-timeout-ms: 15000                                # one call to Google
+    longest-answer: 25s                                   # all calls for one answer; then the other model tries

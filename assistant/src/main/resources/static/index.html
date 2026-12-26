@@ -17,7 +17,7 @@ button:disabled{opacity:.55}.try{display:flex;gap:8px;flex-wrap:wrap;width:100%}
 </style>
 </head>
 <body>
-<header><h1>Pizza assistant</h1><nav><a href="numbers.html">Numbers</a> <a href="quality.html">Quality check</a> <a href="http://localhost:8083/manager.html" target="_blank" rel="noopener">Manager page</a></nav><button type="button" id="new">New chat</button><label>Customer <select id="who"><option value="asha">asha, Meera's Pizza</option><option value="kiran">kiran, Night Owl Pizza</option></select></label></header>
+<header><h1>Pizza assistant</h1><nav><a href="numbers.html">Numbers</a> <a href="quality.html">Quality check</a> <a href="http://localhost:8083/manager.html" target="_blank" rel="noopener">Manager page</a></nav><button type="button" id="new">New chat</button><label>You are <select id="who"><option value="asha">asha, Meera's Pizza</option><option value="ravi">ravi, store manager</option><option value="kiran">kiran, Night Owl Pizza</option></select></label></header>
 <main id="log" aria-live="polite"></main>
 <form id="form">
   <div class="try" id="try"></div>
@@ -67,6 +67,7 @@ async function ask(question) {
       headers: { 'Content-Type': 'application/json', 'X-Customer': $('who').value },
       body: JSON.stringify({ question, conversationId: conversation })
     });
+    if (response.status === 429) throw new Error('too many questions, please wait a moment');
     if (!response.ok) throw new Error('HTTP ' + response.status);
     await readEvents(response, (name, data) => {
       if (name === 'text') {
@@ -90,7 +91,7 @@ async function ask(question) {
 
 function details(meta) {
   const small = document.createElement('small');
-  small.textContent = [`answered by: ${meta.answeredBy}`, `brand: ${meta.brand}`, `model: ${meta.model} (${meta.level})`,
+  small.textContent = [`answered by: ${meta.answeredBy}`, `version ${meta.version}`, `brand: ${meta.brand}`, `model: ${meta.model} (${meta.level})`,
     `tools: ${meta.toolCalls.join(', ') || 'none'}`, `documents: ${meta.sources.join(', ') || 'none'}`, `${meta.tokens} tokens`,
     `first words after ${meta.firstWordsMillis} ms, complete after ${meta.millis} ms`, `request ${meta.requestId}`].join(' | ');
   return small;

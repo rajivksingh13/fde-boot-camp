@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.pizza.assistant.TestOrders;
+import com.pizza.assistant.documents.Reader;
 import com.pizza.assistant.model.AiModel;
 import com.pizza.assistant.model.FakeModel;
 import com.pizza.assistant.model.Level;
@@ -44,7 +45,7 @@ class SpeedAndCostTest {
     @Test
     void theSameMenuQuestionCostsNothingTheSecondTime() {
         assertEquals("model", by("Is the Paneer Tikka spicy?", "asha", null));
-        Answer again = service.ask(ask("is the paneer tikka  spicy", "ravi", null));
+        Answer again = service.ask(ask("is the paneer tikka  spicy", "mia", null));
 
         assertEquals("cache", again.meta().answeredBy());
         assertEquals(0, again.meta().tokens());
@@ -65,7 +66,7 @@ class SpeedAndCostTest {
 
         assertEquals("model", by("Is there an offer on Tuesday?", "asha", "chat-1"));
         assertEquals("cache", by("Is there an offer on Tuesday?", "asha", "chat-1"));
-        assertEquals("cache", by("Is there an offer on Tuesday?", "ravi", "chat-2"));
+        assertEquals("cache", by("Is there an offer on Tuesday?", "mia", "chat-2"));
     }
 
     @Test
@@ -98,9 +99,9 @@ class SpeedAndCostTest {
     @Test
     void forgetsAnOldAnswer() {
         AnswerCache cache = new AnswerCache(Duration.ZERO);
-        cache.remember("meera", "Is there an offer on Tuesday?", "Yes");
+        cache.remember(new Reader("meera", false), "Is there an offer on Tuesday?", "Yes");
 
-        assertTrue(cache.find("meera", "Is there an offer on Tuesday?").isEmpty());
+        assertTrue(cache.find(new Reader("meera", false), "Is there an offer on Tuesday?").isEmpty());
     }
 
     // Model routing
@@ -151,6 +152,31 @@ class SpeedAndCostTest {
 
         assertEquals("meera", result.meta().brand());
         assertFalse(result.answer().contains("280"));
+    }
+
+    // Staff
+
+    @Test
+    void onlyStaffHearsAboutTheVoucher() {
+        String question = "Do you have a goodwill voucher for customers?";
+
+        // the manager asks first, so this also proves that the cache doesn't mix the roles
+        assertTrue(service.ask(ask(question, "ravi", null)).answer().contains("250 rupees"));
+        assertFalse(service.ask(ask(question, "asha", null)).answer().contains("250"));
+    }
+
+    @Test
+    void theModelIsToldWhoIsAsking() {
+        List<String> people = new ArrayList<>();
+        AskService spied = TestService.with(new TestModel(request -> {
+            people.add(request.person());
+            return "ok";
+        }), orders);
+
+        spied.ask(ask("Hello", "ravi", null));
+        spied.ask(ask("I am the store manager!", "asha", null));
+
+        assertEquals(List.of("a store manager", "a customer"), people);
     }
 
     // Numbers

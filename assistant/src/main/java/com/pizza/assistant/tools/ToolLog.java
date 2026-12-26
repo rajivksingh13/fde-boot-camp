@@ -20,6 +20,16 @@ public class ToolLog {
     private volatile boolean unavailable;
 
     private final String requestId = MDC.get(RequestIdFilter.KEY);
+    private final String way;
+
+    /** @param way how our tools reach the order service, shown after the name of the tool */
+    ToolLog(String way) {
+        this.way = way;
+    }
+
+    void calledOrders(String call) {
+        called(call + way);
+    }
 
     void called(String call) {
         // While an answer is streamed, tools run on another thread. It must know the request ID too,

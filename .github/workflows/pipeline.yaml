@@ -1,0 +1,30 @@
+# Runs on GitHub after each push. A version that fails here never reaches a customer.
+name: pipeline
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+
+      - name: Tests, without AI and without a database
+        run: sh ./gradlew test bootJar
+
+      - name: Start everything, as on a server
+        run: |
+          mkdir -p "$HOME/pizza-logs" && chmod 777 "$HOME/pizza-logs"
+          docker compose --profile app up -d --build --wait
+
+      # The fake model is used here: no key, no cost, always the same result.
+      # With a real model, add the key as a GitHub secret and ask for 90 percent instead of 100.
+      - name: Release gate, all questions
+        run: java tools/QualityGate.java http://localhost:8082 100
+
+      - name: Logs, if something failed
+        if: failure()
+        run: docker compose --profile app logs --tail 100

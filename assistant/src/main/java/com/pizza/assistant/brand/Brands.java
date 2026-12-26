@@ -3,25 +3,28 @@ package com.pizza.assistant.brand;
 import java.util.Map;
 import java.util.Set;
 
+import com.pizza.assistant.documents.Reader;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Two pizza brands share this assistant. The brand always comes from who is signed in, never from the question.
- * On Day 3 it moves into the signed token (JWT), together with the customer.
+ * Who belongs to which brand, and who is staff. Both always come from the person who is signed in, never from the
+ * question. On Day 3 they move into the signed token (JWT).
  *
  * @param brands    ID and name of each brand; the ID is also the folder in resources/knowledge
  * @param customers which customer belongs to which brand
+ * @param staff     which store manager belongs to which brand
  */
 @ConfigurationProperties("assistant")
-public record Brands(Map<String, String> brands, Map<String, String> customers) {
+public record Brands(Map<String, String> brands, Map<String, String> customers, Map<String, String> staff) {
 
-    /** @throws UnknownCustomer if we can't say which data this customer may see */
-    public String of(String customer) {
-        String brand = customers.get(customer);
+    /** @throws UnknownPerson if we can't say what this person may see */
+    public Reader readerOf(String person) {
+        boolean isStaff = staff.containsKey(person);
+        String brand = isStaff ? staff.get(person) : customers.get(person);
         if (brand == null || !brands.containsKey(brand)) {
-            throw new UnknownCustomer();
+            throw new UnknownPerson();
         }
-        return brand;
+        return new Reader(brand, isStaff);
     }
 
     public String name(String brand) {
@@ -32,6 +35,6 @@ public record Brands(Map<String, String> brands, Map<String, String> customers) 
         return brands.keySet();
     }
 
-    public static class UnknownCustomer extends RuntimeException {
+    public static class UnknownPerson extends RuntimeException {
     }
 }

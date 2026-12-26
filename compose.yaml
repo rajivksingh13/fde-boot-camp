@@ -1,6 +1,26 @@
-# The database for Day 1. pgvector is PostgreSQL plus vector search, which Day 2 needs.
+# docker compose up -d                       only the database, for work with IntelliJ
+# docker compose --profile app up -d         everything, as on a server
+# docker compose --profile splunk up -d      Splunk, to search the logs
+x-assistant: &assistant                   # what both copies of the assistant have in common
+  profiles: [ app ]
+  env_file: [ { path: .env, required: false } ]
+  volumes: [ "${USERPROFILE:-${HOME}}/pizza-logs:/logs" ]
+  depends_on: { order-service: { condition: service_healthy } }
+  healthcheck:
+    test: ["CMD", "bash", "-c", "</dev/tcp/localhost/8082"]
+    interval: 3s
+    timeout: 3s
+    retries: 30
+
+x-settings: &settings
+  SERVER_ADDRESS: 0.0.0.0                 # inside the container; from outside, only this laptop can reach it
+  DB_HOST: db
+  DB_PORT: 5432
+  ORDER_SERVICE_URL: http://order-service:8083
+  LOG_DIR: /logs
+
 services:
-  db:
+  db:                                       # pgvector is PostgreSQL plus vector search
     image: pgvector/pgvector:pg17
     container_name: pizza-db
     environment:
@@ -16,6 +36,64 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
+
+  order-service:
+    profiles: [ app ]
+    build: order-service
+    image: pizza-order-service:1
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      DB_HOST: db
+      DB_PORT: 5432
+      LOG_DIR: /logs
+    ports: [ "127.0.0.1:8083:8083" ]
+    volumes: [ "${USERPROFILE:-${HOME}}/pizza-logs:/logs" ]
+    depends_on: { db: { condition: service_healthy } }
+    healthcheck:
+      test: ["CMD", "bash", "-c", "</dev/tcp/localhost/8083"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  assistant:                              # copy A: most customers get this one
+    <<: *assistant
+    build: assistant
+    image: pizza-assistant:${VERSION_A:-1}
+    environment:
+      <<: *settings
+      LOG_NAME: assistant
+      APP_VERSION: ${VERSION_A:-1}
+    ports: [ "127.0.0.1:8082:8082" ]
+
+  assistant-b:                            # copy B: in a canary release it runs the new version
+    <<: *assistant
+    image: pizza-assistant:${VERSION_B:-1}
+    environment:
+      <<: *settings
+      LOG_NAME: assistant-b
+      APP_VERSION: ${VERSION_B:-1}
+    depends_on: { assistant: { condition: service_healthy } }
+
+  gateway:                                # one address for customers: http://localhost:8090
+    profiles: [ app ]
+    image: nginx:1.28-alpine
+    ports: [ "127.0.0.1:8090:80" ]
+    volumes: [ "./gateway:/etc/nginx/conf.d:ro" ]
+    depends_on:
+      assistant: { condition: service_healthy }
+      assistant-b: { condition: service_healthy }
+
+  splunk:                                 # http://localhost:8000, user admin
+    profiles: [ splunk ]
+    image: splunk/splunk:latest
+    environment:                          # read the licence first, then set these values in .env, see DAY2.md
+      SPLUNK_START_ARGS: ${SPLUNK_START_ARGS:-}
+      SPLUNK_GENERAL_TERMS: ${SPLUNK_GENERAL_TERMS:-}
+      SPLUNK_PASSWORD: ${SPLUNK_PASSWORD:-}
+    ports: [ "127.0.0.1:8000:8000" ]
+    volumes:
+      - ./splunk:/opt/splunk/etc/apps/pizza
+      - ${USERPROFILE:-${HOME}}/pizza-logs:/logs:ro
 
 volumes:
   pizza-data:

@@ -23,25 +23,25 @@ import org.springframework.stereotype.Component;
 @Profile("gemini")
 public class GeminiModel implements AiModel {
 
-    private static final Duration LONGEST_ANSWER = Duration.ofSeconds(60);
-
     private final ChatClient chat;
     private final String lightModel;
     private final String strongModel;
+    private final Duration longestAnswer;
 
     public GeminiModel(ChatClient.Builder builder,
-                       @Value("classpath:prompts/assistant-v3.txt") Resource rules,
+                       @Value("classpath:prompts/assistant-v4.txt") Resource rules,
                        @Value("${assistant.models.light}") String lightModel,
-                       @Value("${assistant.models.strong}") String strongModel) {
+                       @Value("${assistant.models.strong}") String strongModel,
+                       @Value("${assistant.models.longest-answer}") Duration longestAnswer) {
         this.chat = builder.defaultSystem(rules, StandardCharsets.UTF_8).build();
         this.lightModel = lightModel;
         this.strongModel = strongModel;
+        this.longestAnswer = longestAnswer;
     }
 
     @Override
     public Reply answer(Request request) {
-        ChatResponse response = prepare(request).call().chatResponse();
-        return reply(response == null ? "" : textOf(response), request, response);
+        return stream(request, text -> { }); // the same way, so the same time limit
     }
 
     @Override
@@ -57,7 +57,7 @@ public class GeminiModel implements AiModel {
                         onText.accept(piece);
                     }
                 })
-                .blockLast(LONGEST_ANSWER);
+                .blockLast(longestAnswer);
         return reply(text.toString(), request, last.get());
     }
 
@@ -72,11 +72,11 @@ public class GeminiModel implements AiModel {
             earlier.add(new AssistantMessage(turn.answer()));
         }
         return chat.prompt()
-                .system(rules -> rules.param("brand", request.brand()))
+                .system(rules -> rules.param("brand", request.brand()).param("person", request.person()))
                 .messages(earlier)
                 .user(user -> user.text("{question}").param("question", request.question()))
                 .options(ChatOptions.builder().model(nameOf(request.level())))
-                .tools(request.tools().orders(), request.tools().refunds(), request.tools().documents());
+                .tools(request.tools().forModel());
     }
 
     private Reply reply(String text, Request request, ChatResponse response) {

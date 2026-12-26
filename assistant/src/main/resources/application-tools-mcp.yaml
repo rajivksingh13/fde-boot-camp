@@ -1,0 +1,12 @@
+# Active with ORDER_TOOLS=mcp. The assistant asks the order service which tools it has, instead of bringing its own.
+spring:
+  ai:
+    mcp:
+      client:
+        enabled: true
+        request-timeout: 3s
+        streamable-http:
+          connections:
+            orders:                        # only the servers in this list are ever used
+              url: ${ORDER_SERVICE_URL:http://localhost:8083}
+              protocol: MODERN

@@ -3,6 +3,7 @@ package com.pizza.assistant;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
@@ -13,28 +14,33 @@ import java.util.stream.Collectors;
 
 import com.pizza.assistant.documents.Documents;
 import com.pizza.assistant.documents.Passage;
+import com.pizza.assistant.documents.Reader;
 import com.pizza.assistant.documents.Splitter;
 
-/** The real documents for customers of both brands, with a very simple search. So the tests need no database. */
+/** The real documents of both brands, with a very simple search. So the tests need no database. */
 public class TestDocuments implements Documents {
 
     private static final Set<String> COMMON = Set.of("a", "the", "is", "are", "for", "to", "do", "does", "you", "your",
             "i", "my", "me", "what", "how", "on", "by", "can", "there", "and", "of", "in", "it", "an");
 
     private final Map<String, List<Passage>> passages = Map.of(
-            "meera", load("meera", "menu.md", "delivery.md", "refunds.md", "offers.md"),
-            "nightowl", load("nightowl", "menu.md", "delivery.md", "refunds.md"));
+            "meera", load("meera/public", "menu.md", "delivery.md", "refunds.md", "offers.md"),
+            "nightowl", load("nightowl/public", "menu.md", "delivery.md", "refunds.md"));
 
-    private static List<Passage> load(String brand, String... files) {
+    private static List<Passage> load(String folder, String... files) {
         return Arrays.stream(files)
-                .flatMap(file -> Splitter.split(file, read("/knowledge/" + brand + "/public/" + file)).stream())
+                .flatMap(file -> Splitter.split(file, read("/knowledge/" + folder + "/" + file)).stream())
                 .toList();
     }
 
     @Override
-    public List<Passage> search(String brand, String question) {
+    public List<Passage> search(Reader reader, String question) {
         Set<String> wanted = words(question);
-        return passages.get(brand).stream()
+        List<Passage> readable = new ArrayList<>(passages.get(reader.brand()));
+        if (reader.staff()) {
+            readable.addAll(load(reader.brand() + "/staff", "manager-notes.md"));
+        }
+        return readable.stream()
                 .filter(passage -> score(passage, wanted) > 0)
                 .sorted(Comparator.comparingLong((Passage passage) -> score(passage, wanted)).reversed())
                 .limit(3)

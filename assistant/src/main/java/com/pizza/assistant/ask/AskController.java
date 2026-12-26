@@ -90,7 +90,7 @@ public class AskController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "The question must have 1 to " + MAX_LENGTH + " characters");
         }
-        brands.of(customer);
+        brands.readerOf(customer);
         return new AskService.Ask(question, customer, body.conversationId(), !cacheControl.contains("no-cache"), onText);
     }
 
@@ -104,8 +104,8 @@ public class AskController {
         }
     }
 
-    @ExceptionHandler(Brands.UnknownCustomer.class)
-    public ProblemDetail unknownCustomer() {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "We don't know this customer");
+    @ExceptionHandler(Brands.UnknownPerson.class)
+    public ProblemDetail unknownPerson() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "We don't know this person");
     }
 }

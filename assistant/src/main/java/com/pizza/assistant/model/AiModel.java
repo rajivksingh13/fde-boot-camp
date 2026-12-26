@@ -10,12 +10,13 @@ public interface AiModel {
 
     /**
      * @param brand   name of the brand, for the prompt
+     * @param person  who is asking: a customer or a store manager
      * @param history earlier turns of this conversation, oldest first
      */
-    record Request(String question, String brand, List<Turn> history, Level level, Toolbox tools) {
+    record Request(String question, String brand, String person, List<Turn> history, Level level, Toolbox tools) {
 
         public Request with(Level other) {
-            return new Request(question, brand, history, other, tools);
+            return new Request(question, brand, person, history, other, tools);
         }
     }
 

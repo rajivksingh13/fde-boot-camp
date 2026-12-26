@@ -29,7 +29,7 @@ public class RefundTools {
     @Tool(description = "Asks for a refund of one late order. Use it only if the customer clearly wants money back. A manager decides later.")
     public Result requestRefund(String orderNumber) {
         String id = OrderTools.normalise(orderNumber);
-        log.called("requestRefund(" + id + ")");
+        log.calledOrders("requestRefund(" + id + ")");
         if (!OrderTools.isValid(id)) {
             return new Result("This is not a valid order number", List.of());
         }
@@ -44,7 +44,7 @@ public class RefundTools {
 
     @Tool(description = "The refunds of the signed-in customer and their status, newest first.")
     public Result myRefunds() {
-        log.called("myRefunds()");
+        log.calledOrders("myRefunds()");
         try {
             List<Refund> refunds = client.refunds(customer);
             return new Result(refunds.isEmpty() ? "This customer has no refunds" : explain(refunds.getFirst()), refunds);
