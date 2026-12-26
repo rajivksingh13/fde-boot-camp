@@ -17,9 +17,13 @@ public class PriceStore {
         this.documents = documents;
     }
 
-    /** All or nothing. An old message, or one that arrives twice, changes nothing. */
+    /**
+     * All or nothing. An old message, or one that arrives twice, changes nothing.
+     *
+     * @return the version that counts now. If it is higher than the one in the message, the message was old
+     */
     @Transactional
-    public void save(PriceChange change) {
+    public int save(PriceChange change) {
         // The other copy may load its documents at this moment. One after the other, or it would write the old price.
         db.sql("LOCK TABLE assistant.passages IN EXCLUSIVE MODE").update();
         db.sql("""
@@ -35,6 +39,11 @@ public class PriceStore {
                 .update();
         writeIntoPassages();
         documents.refresh();
+        return db.sql("SELECT version FROM assistant.prices WHERE brand = :brand AND item = :item")
+                .param("brand", change.brand())
+                .param("item", change.item())
+                .query(Integer.class)
+                .single();
     }
 
     /** The first price in the section with the name of the item, for example "300 rupees" below "## Farmhouse pizza". */

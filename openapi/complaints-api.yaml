@@ -1,0 +1,89 @@
+openapi: 3.1.0
+info:
+  title: Complaints API
+  version: 1.0.0
+  description: |
+    Part of the assistant, and only there if it runs with Kafka (PRICES=kafka).
+    Every call needs a signed token. The customer, the brand and the role come from the token.
+servers:
+  - url: http://localhost:8082
+security:
+  - token: []
+paths:
+  /v1/complaints:
+    post:
+      operationId: complain
+      summary: Take a complaint. It is stored safely, and sorted a moment later
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ text ]
+              properties:
+                text: { type: string, minLength: 1, maxLength: 500, examples: [ There is plastic in my pizza! ] }
+      responses:
+        "202":
+          description: Kafka has it, so it can't get lost any more
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ id ]
+                properties:
+                  id: { type: string, format: uuid }
+        "400": { description: The text must have 1 to 500 characters }
+        "401": { $ref: "#/components/responses/SignIn" }
+        "503": { description: "Kafka doesn't answer. The complaint is not stored, and the customer must know that" }
+  /v1/staff/complaints:
+    get:
+      operationId: complaints
+      summary: "The complaints of the own brand: urgent ones first, then those that a person must check"
+      responses:
+        "200":
+          description: Up to 100 complaints
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Complaint" }
+        "401": { $ref: "#/components/responses/SignIn" }
+        "403": { description: The token is valid, but the role is not manager }
+  /v1/staff/complaints/{id}/decision:
+    post:
+      operationId: decideComplaint
+      summary: A manager decides, or corrects the AI
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ urgency ]
+              properties:
+                urgency: { type: string, enum: [ URGENT, NORMAL ] }
+      responses:
+        "204": { description: Done }
+        "400": { description: "Not one of the two values" }
+        "401": { $ref: "#/components/responses/SignIn" }
+        "403": { description: The token is valid, but the role is not manager }
+        "404": { description: This brand has no such complaint }
+components:
+  securitySchemes:
+    token: { type: http, scheme: bearer, bearerFormat: JWT }
+  responses:
+    SignIn: { description: "No token, or it is too old, changed, or not from our login" }
+  schemas:
+    Complaint:
+      type: object
+      required: [ id, customer, text, urgency, sure, sortedBy ]
+      properties:
+        id: { type: string }
+        customer: { type: string }
+        text: { type: string }
+        urgency: { type: string, enum: [ URGENT, REVIEW, NORMAL ], description: "REVIEW: a person must decide" }
+        sure: { type: [ integer, "null" ], description: "How sure the AI was, in percent. Empty if no AI was asked" }
+        sortedBy: { type: string, description: "rule, guard, ai, or the ID of the manager" }

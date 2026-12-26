@@ -14,6 +14,8 @@ import com.pizza.assistant.orders.Refund;
 public class TestOrders implements OrderClient {
 
     public boolean down;
+    /** How often somebody asked for orders. */
+    public int asked;
 
     /** Every refund that the assistant asked for. */
     public final List<Refund> requested = new ArrayList<>();
@@ -28,6 +30,7 @@ public class TestOrders implements OrderClient {
 
     @Override
     public List<Order> findAll(Person person) {
+        asked++;
         if (down) {
             throw new OrdersUnavailable(new RuntimeException("connection refused"));
         }

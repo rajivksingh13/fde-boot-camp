@@ -20,6 +20,8 @@ Stay calm, and work from top to bottom. First help the customers, then look for 
 | Nobody can sign in, or everybody gets 401 | The order service is down. It also plays the login | Start it. People who are signed in can still ask about the menu |
 | Many answers "I could not check my answer" | The guard stops good answers, or the model has started to invent prices | On **Numbers**, look at `guard`. Compare a stopped question with the documents before you change the guard |
 | Wrong prices | The price has not arrived, or a wrong document | On the manager page: **Waiting for Kafka**? Then start Kafka. **Sent**, but still wrong? Restart the assistant, it writes the documents again |
+| Complaints aren't sorted, and "still wait in Kafka" grows | Both models fail, or no copy of the assistant runs | Nothing is lost. Look at **Numbers** and repair the models. Until then, somebody reads new complaints by hand: urgent ones may be waiting |
+| `guard: too many tool calls` again and again | The AI runs in circles, often after a new prompt or tool | Go back to the old version, then follow one request ID with `Trace.java` |
 | Strange answers since the last release | The new version | Rollback: send all questions to the old copy, see `gateway/default.conf` |
 | The bill or the tokens jump | Long prompts, a loop, or one customer | Look at the tokens for each question, lower the rate limit |
 

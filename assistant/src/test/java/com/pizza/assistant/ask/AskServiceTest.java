@@ -12,8 +12,9 @@ import java.util.List;
 import com.pizza.assistant.TestOrders;
 import com.pizza.assistant.guard.PersonalData;
 import com.pizza.assistant.model.AiModel;
-import com.pizza.assistant.model.FakeModel;
+import com.pizza.assistant.model.Level;
 import com.pizza.assistant.model.Turn;
+import com.pizza.assistant.tools.ToolLog;
 import org.junit.jupiter.api.Test;
 
 /** What a list of questions can't show: refunds, memory, privacy and failures. The rest is in questions.txt. */
@@ -25,7 +26,7 @@ class AskServiceTest {
         return TestService.with(model, orders);
     }
 
-    private final AskService service = with(new FakeModel(0));
+    private final AskService service = with(TestService.fake("v4"));
 
     @Test
     void recognisesAllergiesInOtherWords() {
@@ -139,6 +140,24 @@ class AskServiceTest {
         assertEquals("fallback", result.meta().answeredBy());
         assertEquals(AskService.MODEL_DOWN, result.answer());
         assertFalse(result.answer().contains("quota"));
+    }
+
+    @Test
+    void stopsAModelThatRunsInCircles() {
+        List<Level> asked = new ArrayList<>();
+        Answer result = with(new TestModel(request -> {
+            asked.add(request.level());
+            for (int i = 0; i < 400; i++) {
+                request.tools().orders().myOrders();
+            }
+            return "never";
+        })).ask(ask("Where is my pizza?", "asha", null));
+
+        assertEquals("guard", result.meta().answeredBy());
+        assertEquals("too many tool calls", result.meta().guard());
+        assertEquals(AskService.TOO_MANY_CALLS, result.answer());
+        assertEquals(ToolLog.MAX_CALLS, orders.asked); // the ninth call never reaches the order system
+        assertEquals(1, asked.size()); // and the other model doesn't start again
     }
 
     // Guards

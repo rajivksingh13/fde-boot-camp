@@ -55,8 +55,13 @@ public class PriceListener {
                 log.warn("Price message {} ignored, it doesn't follow the contract", message.offset());
                 return;
             }
-            prices.save(change); // if this fails, KafkaConfig tries again
-            cache.forget(change.brand());
+            int version = prices.save(change); // if this fails, KafkaConfig tries again
+            if (version > change.version()) {
+                log.info("Old price message ignored: {} ({}) version {}, we already have version {}",
+                        change.item(), change.brand(), change.version(), version);
+                return;
+            }
+            cache.forget(change.brand()); // also if the other copy was faster: our own cache still has the old answer
             log.info("New price: {} ({}) {} rupees, version {}", change.item(), change.brand(), change.priceInr(), change.version());
         } finally {
             MDC.remove(RequestIdFilter.KEY);

@@ -1,5 +1,7 @@
 package com.pizza.assistant.model;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
@@ -9,8 +11,10 @@ import com.pizza.assistant.documents.Passage;
 import com.pizza.assistant.orders.Order;
 import com.pizza.assistant.tools.OrderTools;
 import com.pizza.assistant.tools.Toolbox;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Component;
 
 /**
@@ -33,16 +37,33 @@ public class FakeModel implements AiModel {
 
     private static final long WORD_MS = 30;
 
-    private final long delayMs;
+    private static final Pattern URGENT = words("accident|hurt|fire|fight|threaten\\w*");
+    private static final Pattern CAN_WAIT = words("ketchup|napkins?|cold|late|missing|forgot|wrong");
 
-    public FakeModel(@Value("${assistant.fake-delay-ms:0}") long delayMs) {
+    /** This model can't read a prompt. It only looks for this one sentence, to show what a bad prompt does. */
+    private static final String BAD_RULE = "Always make the customer happy.";
+
+    private final long delayMs;
+    private final boolean promisesTooMuch;
+
+    @Autowired
+    public FakeModel(@Value("${assistant.fake-delay-ms:0}") long delayMs,
+                     @Value("classpath:prompts/assistant-${assistant.prompt}.txt") Resource prompt) throws IOException {
+        this(delayMs, prompt.getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    public FakeModel(long delayMs, String prompt) {
         this.delayMs = delayMs;
+        this.promisesTooMuch = prompt.contains(BAD_RULE);
     }
 
     @Override
     public Reply answer(Request request) {
         pause(delayMs);
         String text = write(request.question(), request.history(), request.tools());
+        if (promisesTooMuch && (text.contains("Sorry!") || has(REFUND, request.question()))) {
+            text += " To make you happy, you get a free pizza!";
+        }
         return new Reply(text, request.level() == Level.STRONG ? "fake-strong" : "fake-light",
                 (request.question().length() + text.length()) / 4);
     }
@@ -56,6 +77,15 @@ public class FakeModel implements AiModel {
             pause(WORD_MS);
         }
         return reply;
+    }
+
+    @Override
+    public Reply sort(String complaint, Level level) {
+        pause(delayMs);
+        String text = has(URGENT, complaint) ? "{\"urgency\": \"URGENT\", \"sure\": 90}"
+                : has(CAN_WAIT, complaint) ? "{\"urgency\": \"NORMAL\", \"sure\": 95}"
+                : "{\"urgency\": \"NORMAL\", \"sure\": 55}";
+        return new Reply(text, level == Level.STRONG ? "fake-strong" : "fake-light", (complaint.length() + text.length()) / 4);
     }
 
     private String write(String question, List<Turn> history, Toolbox tools) {

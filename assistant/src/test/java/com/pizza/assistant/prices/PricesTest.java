@@ -7,8 +7,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -38,6 +40,10 @@ class PricesTest {
     private final PriceListener listener = new PriceListener(
             new Brands(Map.of("meera", "Meera's Pizza")), store, cache, JsonMapper.builder().build());
 
+    PricesTest() {
+        when(store.save(any())).thenReturn(1);
+    }
+
     private void receive(String message) {
         listener.receive(new ConsumerRecord<>("prices", 0, 0, "key", message));
     }
@@ -52,12 +58,21 @@ class PricesTest {
     }
 
     @Test
+    void anOldMessageKeepsTheAnswers() {
+        when(store.save(any())).thenReturn(2); // we already have version 2
+        receive(GOOD);
+
+        verifyNoInteractions(cache);
+    }
+
+    @Test
     void ignoresAMessageThatBreaksTheContract() {
         for (String broken : List.of("not json", "{}", "null", GOOD.replace("meera", "sushibar"), GOOD.replace("310", "0"),
                 GOOD.replace("310", "99999"), GOOD.replace("310", "\"cheap\""), GOOD.replace("\"Farmhouse pizza\"", "null"))) {
             receive(broken); // no exception, or it would block all later prices
         }
-        verifyNoInteractions(store, cache);
+        verify(store, never()).save(any());
+        verifyNoInteractions(cache);
     }
 
     @Test

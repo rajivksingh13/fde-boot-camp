@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team: complaints</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Cpath fill=%27%23ffd976%27 d=%27M3 8Q16 1 29 8L16 30z%27/%3E%3Ccircle cx=%2716%27 cy=%2714%27 r=%274%27 fill=%27%23c5301b%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<style>
+.scroll { border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; font-size: 13px; font-weight: 600; color: var(--soft); background: var(--bg); }
+th, td { padding: 10px 16px; border-bottom: 1px solid var(--line); }
+tr:last-child td { border-bottom: 0; }
+td:nth-child(2) { min-width: 240px; overflow-wrap: anywhere; }
+td:nth-child(3), td:last-child { white-space: nowrap; }
+td:last-child { text-align: right; }
+td button + button { margin-left: 8px; }
+#form { display: flex; gap: 8px; }
+#text { flex: 1; min-width: 0; }
+#count { font-size: 17px; font-weight: 600; }
+@media (max-width: 820px) { th, td { padding: 10px; } tr > :nth-child(3) { display: none; } td:nth-child(2) { min-width: 0; } td button + button { margin: 6px 0 0; } td:last-child { white-space: normal; } }
+</style>
+</head>
+<body>
+<aside class="side">
+  <div class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#e8a33d" d="M3 8Q16 1 29 8l-2.2 4H5.2z"/><path fill="#ffd976" d="M5.2 11Q16 6 26.8 11L16 30z"/><circle cx="12.5" cy="13.5" r="2.4" fill="#c5301b"/><circle cx="19.5" cy="14.5" r="2.4" fill="#c5301b"/><circle cx="16" cy="21" r="2.1" fill="#c5301b"/></svg>Pizza assistant<span class="for">Team</span></div>
+  <nav aria-label="Pages">
+    <h2>Team</h2>
+    <a class="chat-icon" href="/">Test chat</a>
+    <a class="numbers-icon" href="numbers.html">Numbers</a>
+    <a class="quality-icon" href="quality.html">Quality check</a>
+    <a class="complaints-icon" href="complaints.html" aria-current="page">Complaints</a>
+    <h2>Other pages</h2>
+    <a class="customer-icon" href="http://localhost:8090/" target="_blank" rel="noopener" title="Only if everything runs in Docker, see DAY3.md">Customer chat</a>
+    <a class="manager-icon" href="http://localhost:8083/manager.html" target="_blank" rel="noopener">Manager page</a>
+  </nav>
+</aside>
+<div class="body">
+<header class="top">
+  <div class="title"><h1>Complaints</h1><p>For the team: complain as a customer, and see the sorted list of the store manager</p></div>
+  <select id="brand" aria-label="Brand"><option value="meera">Meera's Pizza: Asha writes, Ravi reads</option><option value="nightowl">Night Owl Pizza: Kiran writes, Meena reads</option></select>
+  <button id="evening" class="main">Send a Friday evening</button>
+</header>
+<main class="page">
+<form id="form">
+  <input id="text" aria-label="A complaint" maxlength="500" placeholder="Write a complaint, for example: There is plastic in my pizza!" autocomplete="off">
+  <button>Send</button>
+</form>
+<div>
+  <p id="count" aria-live="polite">Loading ...</p>
+  <p class="soft">Rules find dangerous words, and no AI can overrule them. The AI sorts the rest. If it is less than 80% sure, a person decides.</p>
+</div>
+<div class="scroll" id="results" hidden><table>
+  <thead><tr><th>Urgency</th><th>Complaint</th><th>Sorted by</th><th></th></tr></thead>
+  <tbody id="list"></tbody>
+</table></div>
+</main>
+</div>
+<script src="login.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const PEOPLE = { meera: ['asha', 'ravi'], nightowl: ['kiran', 'meena'] };
+const NAMES = { URGENT: ['Urgent', 'tag bad'], REVIEW: ['A person decides', 'tag'], NORMAL: ['Can wait', 'tag ok'] };
+const BY = { rule: 'Safety rule', guard: 'Guard: looks like a trick' };
+const JSON_TYPE = { 'Content-Type': 'application/json' };
+let sent = new Set(), shown = '', problem = '';
+
+function element(tag, text = '', css = '') {
+  const result = document.createElement(tag);
+  result.textContent = text;
+  result.className = css;
+  return result;
+}
+
+function row({ id, customer, text, urgency, sure, sortedBy }) {
+  const line = element('tr'), tag = element('td'), words = element('td', text), buttons = element('td');
+  tag.append(element('span', ...NAMES[urgency]));
+  if (urgency === 'REVIEW') {
+    for (const [value, name] of [['URGENT', 'Urgent'], ['NORMAL', 'Can wait']]) {
+      const button = element('button', name);
+      button.onclick = () => decide(id, value);
+      buttons.append(button);
+    }
+  }
+  line.append(tag, words, element('td', BY[sortedBy] ?? (sortedBy === 'ai' ? sure === null ? 'AI, no clear answer' : `AI, ${sure}% sure` : sortedBy), 'soft'), buttons);
+  return line;
+}
+
+async function load() {
+  const brand = $('brand').value;
+  try {
+    const response = await fetchAs(PEOPLE[brand][1], '/v1/staff/complaints', {});
+    if (response.status === 404) throw new Error('This page needs Kafka. Start everything in Docker, see DAY3.md.');
+    if (!response.ok) throw new Error('The list is not available: HTTP ' + response.status);
+    const all = await response.json();
+    if (brand !== $('brand').value) return; // somebody has changed the brand in the meantime
+    const waiting = [...sent].filter(id => !all.some(one => one.id === id)).length, count = kind => all.filter(one => one.urgency === kind).length;
+    const line = problem || (waiting ? `${waiting} still wait in Kafka, ` : '') + `${count('URGENT')} urgent, ${count('REVIEW')} for a person, ${count('NORMAL')} can wait`;
+    if ($('count').textContent !== line) $('count').textContent = line;
+    if (JSON.stringify(all) === shown) return; // nothing new, so a button keeps the focus
+    shown = JSON.stringify(all);
+    $('results').hidden = !all.length;
+    $('list').replaceChildren(...all.map(row));
+  } catch (error) {
+    $('count').textContent = error.message;
+  }
+}
+
+async function send(text) {
+  const brand = $('brand').value;
+  const response = await fetchAs(PEOPLE[brand][0], '/v1/complaints', { method: 'POST', headers: JSON_TYPE, body: JSON.stringify({ text }) });
+  if (!response.ok) throw new Error(response.status === 503 ? "Not sent: Kafka doesn't answer. A customer would be asked to call the store." : 'Not sent: HTTP ' + response.status);
+  sent.add((await response.json()).id);
+}
+
+/** @return true if all were taken */
+async function sendAll(texts) {
+  problem = '';
+  $('evening').disabled = true;
+  try {
+    for (const text of texts) await send(text);
+    return true;
+  } catch (error) {
+    problem = error.message;
+    return false;
+  } finally {
+    $('evening').disabled = false;
+    load();
+  }
+}
+
+async function decide(id, urgency) {
+  await fetchAs(PEOPLE[$('brand').value][1], `/v1/staff/complaints/${encodeURIComponent(id)}/decision`, { method: 'POST', headers: JSON_TYPE, body: JSON.stringify({ urgency }) });
+  load();
+}
+
+$('evening').onclick = async () => {
+  const file = await (await fetch('complaints.txt', { cache: 'no-store' })).text();
+  sendAll(file.split(/\r?\n/).filter(line => line.trim() && !line.startsWith('#')).map(line => line.split('|')[0].trim()));
+};
+$('form').onsubmit = async event => {
+  event.preventDefault();
+  const text = $('text').value.trim();
+  if (text && await sendAll([text])) $('text').value = '';
+};
+$('brand').onchange = () => {
+  document.documentElement.dataset.brand = $('brand').value;
+  sent = new Set();
+  shown = problem = '';
+  load();
+};
+load();
+setInterval(load, 2000);
+</script>
+</body>
+</html>

@@ -8,7 +8,6 @@ import java.util.List;
 
 import com.pizza.assistant.TestOrders;
 import com.pizza.assistant.login.TestLogin;
-import com.pizza.assistant.model.FakeModel;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -17,7 +16,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 class AskControllerTest {
 
-    private final AskService service = TestService.with(new FakeModel(0), new TestOrders());
+    private final AskService service = TestService.with(TestService.fake("v4"), new TestOrders());
     private final MockMvc mvc = MockMvcBuilders
             .standaloneSetup(new AskController(service, TestService.BRANDS, new Numbers()))
             .addFilters(TestLogin.filter()).build();

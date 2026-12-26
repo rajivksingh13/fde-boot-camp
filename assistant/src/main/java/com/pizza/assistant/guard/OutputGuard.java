@@ -43,7 +43,7 @@ public class OutputGuard {
 
     private final List<String> promptSentences;
 
-    public OutputGuard(@Value("classpath:prompts/assistant-v4.txt") Resource prompt) throws IOException {
+    public OutputGuard(@Value("classpath:prompts/assistant-${assistant.prompt}.txt") Resource prompt) throws IOException {
         // Short sentences such as "Facts:" could appear in a normal answer
         this.promptSentences = prompt.getContentAsString(StandardCharsets.UTF_8).toLowerCase(Locale.ROOT)
                 .lines().flatMap(line -> List.of(line.split("(?<=\\.) ")).stream())

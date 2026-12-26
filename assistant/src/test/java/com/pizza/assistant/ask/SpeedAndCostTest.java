@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test;
 class SpeedAndCostTest {
 
     private final TestOrders orders = new TestOrders();
-    private final AskService service = TestService.with(new FakeModel(0), orders);
+    private final AskService service = TestService.with(TestService.fake("v4"), orders);
 
     private String by(String question, String customer, String conversationId) {
         return service.ask(ask(question, customer, conversationId)).meta().answeredBy();
@@ -123,7 +123,7 @@ class SpeedAndCostTest {
     @Test
     void doesNotKeepAnAnswerIfThePriceChangedWhileTheModelWasWriting() {
         AnswerCache cache = new AnswerCache(Duration.ofMinutes(10));
-        FakeModel fake = new FakeModel(0);
+        FakeModel fake = TestService.fake("v4");
         AskService slow = TestService.with(new AiModel() {
             @Override
             public Reply answer(Request request) {
@@ -132,6 +132,11 @@ class SpeedAndCostTest {
                     cache.forget("meera"); // the new price arrives now, the model has already read the old one
                 }
                 return old;
+            }
+
+            @Override
+            public Reply sort(String complaint, Level level) {
+                throw new UnsupportedOperationException();
             }
 
             @Override

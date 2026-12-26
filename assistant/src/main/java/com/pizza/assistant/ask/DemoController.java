@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Breaks a model, or lets it invent a price, to show what happens. Only for the training: never in production, and the gateway blocks it. */
+/** Breaks a model, lets it invent a price or run in circles, to show what happens. Only for the training: never in production, and the gateway blocks it. */
 @RestController
 @ConditionalOnProperty("assistant.demo")
 public class DemoController {
@@ -21,6 +21,9 @@ public class DemoController {
     }
 
     public record Lies(boolean on) {
+    }
+
+    public record Loops(boolean on) {
     }
 
     private final SafeModels models;
@@ -49,5 +52,16 @@ public class DemoController {
     public Lies setLies(@RequestBody Lies body) {
         models.lieForDemo(body.on());
         return lies();
+    }
+
+    @GetMapping("/demo/loops")
+    public Loops loops() {
+        return new Loops(models.loopsForDemo());
+    }
+
+    @PostMapping("/demo/loops")
+    public Loops setLoops(@RequestBody Loops body) {
+        models.loopForDemo(body.on());
+        return loops();
     }
 }

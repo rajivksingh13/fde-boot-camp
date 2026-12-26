@@ -13,6 +13,17 @@ import org.slf4j.MDC;
 /** What the AI did while it answered one question. It becomes the small line under the answer. */
 public class ToolLog {
 
+    /** The AI wanted to call tools again and again. Without a limit, one question could cost hundreds of calls. */
+    public static class TooManyCalls extends RuntimeException {
+
+        TooManyCalls() {
+            super("more than " + MAX_CALLS + " tool calls for one question");
+        }
+    }
+
+    /** A normal answer needs one to three. */
+    public static final int MAX_CALLS = 8;
+
     private static final Logger log = LoggerFactory.getLogger(ToolLog.class);
 
     private final List<String> calls = new CopyOnWriteArrayList<>();
@@ -32,11 +43,16 @@ public class ToolLog {
         called(call + way);
     }
 
+    /** @throws TooManyCalls before the tool does anything */
     void called(String call) {
         // While an answer is streamed, tools run on another thread. It must know the request ID too,
         // or the logs of the two services could not be connected.
         if (requestId != null) {
             MDC.put(RequestIdFilter.KEY, requestId);
+        }
+        if (calls.size() >= MAX_CALLS) {
+            log.warn("Stopped: {} tool calls for one question are enough", MAX_CALLS);
+            throw new TooManyCalls();
         }
         calls.add(call);
         log.info("Tool call: {}", call);

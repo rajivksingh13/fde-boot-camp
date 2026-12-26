@@ -30,6 +30,11 @@ class SafeModelsTest {
         }
 
         @Override
+        public Reply sort(String complaint, Level level) {
+            return answer(new Request(complaint, "", "", List.of(), level, null));
+        }
+
+        @Override
         public Reply stream(Request request, Consumer<String> onText) {
             onText.accept("Your pizza ");
             return answer(request);
@@ -82,6 +87,12 @@ class SafeModelsTest {
             throw new UncheckedIOException(new IOException("page closed"));
         }));
         assertEquals("works, breaker CLOSED", models.states().get("light"));
+    }
+
+    @Test
+    void theOtherModelSortsAComplaintToo() {
+        assertEquals("ok", new SafeModels(model, 3, Duration.ofMinutes(1)).sort("cold pizza").text());
+        assertEquals(List.of(Level.LIGHT, Level.STRONG), model.calls);
     }
 
     @Test

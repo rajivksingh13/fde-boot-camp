@@ -1,0 +1,41 @@
+asyncapi: 3.0.0
+info:
+  title: Complaint events
+  version: 1.0.0
+  description: |
+    The assistant sends one message for each complaint, and sorts it later. So 300 complaints at once are no problem: they wait.
+    Rules: the key is the ID of the complaint. The same message can arrive twice, and a receiver sorts each ID only once.
+    Phone numbers, emails and cards are already hidden in the text.
+servers:
+  docker:
+    host: kafka:9092
+    protocol: kafka
+channels:
+  complaints:
+    address: complaints
+    messages:
+      complaintWritten: { $ref: "#/components/messages/ComplaintWritten" }
+operations:
+  sendComplaint:
+    action: send
+    summary: Sent by the assistant, when a customer writes
+    channel: { $ref: "#/channels/complaints" }
+  sortComplaint:
+    action: receive
+    summary: All copies of the assistant are one group, so each complaint is sorted by one of them
+    channel: { $ref: "#/channels/complaints" }
+components:
+  messages:
+    ComplaintWritten:
+      headers:
+        type: object
+        properties:
+          X-Request-Id: { type: string, description: "The ID of the call, to follow it through all logs" }
+      payload:
+        type: object
+        required: [ id, brand, customer, text ]
+        properties:
+          id: { type: string, format: uuid }
+          brand: { type: string, examples: [ meera ] }
+          customer: { type: string, description: "From the token, never from the text", examples: [ asha ] }
+          text: { type: string, minLength: 1, examples: [ There is plastic in my pizza! ] }

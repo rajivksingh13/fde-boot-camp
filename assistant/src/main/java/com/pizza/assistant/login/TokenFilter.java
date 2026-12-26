@@ -29,7 +29,8 @@ public class TokenFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !request.getRequestURI().startsWith("/v1/ask");
+        String path = request.getRequestURI();
+        return !path.startsWith("/v1/") || path.equals("/v1/numbers"); // the page Numbers needs no token
     }
 
     @Override

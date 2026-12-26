@@ -17,7 +17,7 @@
 #cost { display: grid; overflow-wrap: anywhere; }
 #cost .big { font-size: 24px; }
 #switches:not(:has(section:not([hidden]))) { display: none; }
-#states, #lies { margin-top: 10px; }
+#states, #lies, #loops { margin-top: 10px; }
 </style>
 </head>
 <body>
@@ -28,6 +28,7 @@
     <a class="chat-icon" href="/">Test chat</a>
     <a class="numbers-icon" href="numbers.html" aria-current="page">Numbers</a>
     <a class="quality-icon" href="quality.html">Quality check</a>
+    <a class="complaints-icon" href="complaints.html">Complaints</a>
     <h2>Other pages</h2>
     <a class="customer-icon" href="http://localhost:8090/" target="_blank" rel="noopener" title="Only if everything runs in Docker, see DAY3.md">Customer chat</a>
     <a class="manager-icon" href="http://localhost:8083/manager.html" target="_blank" rel="noopener">Manager page</a>
@@ -63,6 +64,11 @@
     <h2>What if the AI invents a price?</h2>
     <p class="soft">Switch it on and ask for a price in the chat. The guard compares each price with the tool results, and stops the answer.</p>
     <div id="lies"></div>
+  </section>
+  <section class="card" id="loop" hidden>
+    <h2>What if the AI runs in circles?</h2>
+    <p class="soft">Switch it on and ask "Where is my pizza?" in the chat. The AI wants to call the order system 400 times. After 8 calls we stop it.</p>
+    <div id="loops"></div>
   </section>
 </div>
 </main>
@@ -133,24 +139,30 @@ async function loadModels(change) {
   } catch { /* the switch exists only for the training */ }
 }
 
-let shownLies;
-async function loadLies(change) {
+/** The two bad habits that you can switch on. "is" and "press" have the text for off and for on. */
+const HABITS = {
+  lies: { card: 'lie', is: ['is honest', 'invents a price'], press: ['Let it invent a price', 'Make it honest again'] },
+  loops: { card: 'loop', is: ['works normally', 'runs in circles'], press: ['Let it run in circles', 'Make it normal again'] }
+};
+const shownHabits = {};
+async function loadHabit(name, change) {
   try {
-    const response = await (change ?? fetch('demo/lies'));
+    const response = await (change ?? fetch('demo/' + name));
     if (!response.ok) return;
-    const { on } = await response.json();
-    if (on === shownLies) return;
-    shownLies = on;
-    $('lie').hidden = false;
-    const button = element('button', on ? 'Make it honest again' : 'Let it invent a price');
-    button.onclick = () => loadLies(fetch('demo/lies', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on: !on }) }));
-    $('lies').replaceChildren(row(element('span', 'The AI'), element('span', on ? 'invents a price' : 'is honest', 'tag ' + (on ? 'bad' : 'ok')), button));
+    const { on } = await response.json(), habit = HABITS[name];
+    if (on === shownHabits[name]) return;
+    shownHabits[name] = on;
+    $(habit.card).hidden = false;
+    const button = element('button', habit.press[+on]);
+    button.onclick = () => loadHabit(name, fetch('demo/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on: !on }) }));
+    $(name).replaceChildren(row(element('span', 'The AI'), element('span', habit.is[+on], 'tag ' + (on ? 'bad' : 'ok')), button));
   } catch { /* the switch exists only for the training */ }
 }
 
 async function load() {
   loadModels();
-  loadLies();
+  loadHabit('lies');
+  loadHabit('loops');
   try {
     const response = await fetch('/v1/numbers');
     if (response.ok) report = await response.json();

@@ -13,7 +13,9 @@ Browser --> assistant (8082) --> 2. cache          (same question again)
                                         +--> order-service (8083) --> orders, refunds (PostgreSQL)
 ```
 
-The project also contains the Day 2 (documents, refunds, login, guards). Today you use them. In [DAY2.md](DAY2.md) you look inside.
+The project already contains Days 2 and 3 too (documents, refunds, login, guards, containers, Kafka). Today you use some of it. In [DAY2.md](DAY2.md) and [DAY3.md](DAY3.md) you look inside.
+
+More inputs with their expected outputs are in [TEST_SCENARIOS.md](TEST_SCENARIOS.md). For Day 1, use its sections 2, 3, 4 and 8.
 
 ## 1. Before you start
 
@@ -49,7 +51,7 @@ Wait until `pizza-db` is **healthy**. The tables are created later, when the ser
 .\gradlew test
 ```
 
-You should see 152 tests with the word PASSED (Day 2 is included), and `BUILD SUCCESSFUL`. The tests need no database and no AI key.
+You should see 178 tests with the word PASSED (Days 2 and 3 are included), and `BUILD SUCCESSFUL`. The tests need no database and no AI key.
 
 ## 5. Start both services
 
@@ -147,6 +149,49 @@ A requirement like "never show the order of someone else" is only useful if you 
 
 Press **Quality check** in the chat page and run all questions. Then write one requirement of your own as a new line, restart, and run it again.
 
+### G. Write down a decision
+There are three ways to teach the AI the menu. Compare them before you choose:
+
+| Way | A price changes | Cost of each question |
+|---|---|---|
+| **Search first (RAG), our choice** | Change the document | Only the passages that fit go to the model |
+| Long prompt | Change the prompt | The whole menu goes to the model each time |
+| Fine-tuning | Train again. Until then, the model says the old price | Low, but the training costs time and money |
+
+A client asks "why did you do it like this?" months later, so write each decision down in three lines:
+
+> - **Decision:** the menu comes from documents (RAG).
+> - **Reason:** prices change often, and each brand has its own menu.
+> - **Price we pay:** we need a search, and a bad search gives a bad answer.
+
+**Your turn:** write the same three lines for "Why are there two services, and not one?" Experiment B helps you. In section 4 of [DAY2.md](DAY2.md) you add a pizza to the menu, without any training.
+
+### H. Find out where each kind of data lives
+
+| Data | Lives in | After a restart |
+|---|---|---|
+| Orders and refunds | PostgreSQL, tables `orders` and `refunds` | Still there |
+| Passages of the documents | PostgreSQL, table `assistant.passages` | Read again from the files |
+| The chat | Memory, class `Conversations` | **Gone** |
+| Answers that everybody may see | Memory, class `AnswerCache` | **Gone** |
+
+**Step 1:** look into the two tables.
+
+```powershell
+docker exec pizza-db psql -U pizza -d pizza -c "SELECT id, customer, item, status FROM orders ORDER BY id"
+docker exec pizza-db psql -U pizza -d pizza -c "SELECT source, title, audience FROM assistant.passages WHERE brand = 'meera' ORDER BY id"
+```
+
+**Step 2:** ask as **Asha**, all in one chat.
+
+| Do this | Expected |
+|---|---|
+| "Where is order 60?" | ORD-60, delivered, 199 rupees |
+| "And how much was it?" | ORD-60 again. The assistant remembers what "it" is |
+| Restart `AssistantApplication`, don't reload the page, and ask "And how much was it?" again | ORD-77, 300 rupees. It has forgotten the chat, and takes the newest order |
+
+**Discuss:** the last answer sounds good, but it is about the wrong pizza. Where would you store the chat at a client?
+
 ## 9. Faster, cheaper, and for two brands
 
 Press **New chat** before each part.
@@ -198,7 +243,24 @@ The brand comes from who is signed in, never from the question. AI has two extra
 
 ### Numbers: do we keep our promises?
 
-Press **Numbers**. It compares the measured values with three targets, and estimates the tokens and the cost for all 420 stores. Enter the price from the price list of your model.
+The page **Numbers** compares the measured values with three targets, and estimates the tokens and the cost for all 420 stores.
+
+**Step 1:** restart the assistant with the fake model, so that the page starts from zero.
+
+**Step 2:** as **Asha**, ask "When do you open?", then "Is there an offer on Tuesday?" twice, then "Where is my pizza?".
+
+**Step 3:** press **Numbers**.
+
+| Look at | Expected |
+|---|---|
+| First words of an AI answer | Target: within 2 seconds. On target |
+| Questions with a real answer | Target: at least 99%. 100.0% |
+| Questions answered without tokens | Target: at least 30%. 50%, because code and cache answered two of four |
+| What would all stores cost? | 1,09,62,000 tokens per month, for 420 stores with 60 questions a day |
+
+**Step 4:** type `100` as the price for 1 million tokens. It says ₹1,096 per month. This is only an example: the fake model counts very few tokens. Do the same with Gemini and the real price from its price list, and compare.
+
+**Step 5:** change 60 questions to 600. The bill is ten times higher. How do code, the cache and the light model make it smaller?
 
 The page counts since the last start. The quality check is not counted.
 
@@ -211,8 +273,8 @@ The page counts since the last start. The quality check is not counted.
 | | Sizing and cost | Page **Numbers**, calculator |
 | Design | Does it need AI? | `AskService`: code, cache, light model, strong model |
 | | Microservices | `order-service` and `assistant` |
-| | Trade-offs | Menu from documents, because it changes often. No training |
-| | Where AI data lives | Orders, passages, cache and conversations are separate |
+| | Trade-offs | Experiment G: menu from documents, because it changes often. No training |
+| | Where AI data lives | Experiment H: orders, passages, cache and conversations are separate |
 | | Two brands | `Brands`, `PostgresDocuments`, `AnswerCache` |
 | | Privacy | `PersonalData`, experiment E |
 | | Speed | Streaming, "first words after", experiment B |
@@ -222,7 +284,7 @@ The page counts since the last start. The quality check is not counted.
 | | Caching | `AnswerCache` |
 | | Model routing | `ModelRouter`, `GeminiModel` |
 
-**Only on the bootcamp page, not in this code:** availability and peak load, a token budget for each brand, a queue for long jobs, a cache that understands meaning, and a store for the hidden phone numbers. They are good exercises.
+**Only on the bootcamp page, not in this code:** availability and peak load, a token budget for each brand, a queue for long jobs, a cache that understands meaning, a prompt cache at the model provider, a rule for how long data is kept, and a store for the hidden phone numbers. They are good exercises.
 
 ## 11. Use Gemini instead of the fake model (optional)
 

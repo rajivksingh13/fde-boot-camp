@@ -24,16 +24,19 @@ import org.springframework.stereotype.Component;
 public class GeminiModel implements AiModel {
 
     private final ChatClient chat;
+    private final ChatClient sorter;
     private final String lightModel;
     private final String strongModel;
     private final Duration longestAnswer;
 
     public GeminiModel(ChatClient.Builder builder,
-                       @Value("classpath:prompts/assistant-v4.txt") Resource rules,
+                       @Value("classpath:prompts/assistant-${assistant.prompt}.txt") Resource rules,
+                       @Value("classpath:prompts/complaints-v1.txt") Resource sorting,
                        @Value("${assistant.models.light}") String lightModel,
                        @Value("${assistant.models.strong}") String strongModel,
                        @Value("${assistant.models.longest-answer}") Duration longestAnswer) {
-        this.chat = builder.defaultSystem(rules, StandardCharsets.UTF_8).build();
+        this.sorter = builder.clone().defaultSystem(sorting, StandardCharsets.UTF_8).build();
+        this.chat = builder.clone().defaultSystem(rules, StandardCharsets.UTF_8).build();
         this.lightModel = lightModel;
         this.strongModel = strongModel;
         this.longestAnswer = longestAnswer;
@@ -58,7 +61,17 @@ public class GeminiModel implements AiModel {
                     }
                 })
                 .blockLast(longestAnswer);
-        return reply(text.toString(), request, last.get());
+        return reply(text.toString(), request.level(), last.get());
+    }
+
+    /** The time limit for one call is in GeminiConfig. */
+    @Override
+    public Reply sort(String complaint, Level level) {
+        ChatResponse response = sorter.prompt()
+                .user(user -> user.text("{complaint}").param("complaint", complaint))
+                .options(ChatOptions.builder().model(nameOf(level)))
+                .call().chatResponse();
+        return reply(textOf(response), level, response);
     }
 
     /**
@@ -79,12 +92,12 @@ public class GeminiModel implements AiModel {
                 .tools(request.tools().forModel());
     }
 
-    private Reply reply(String text, Request request, ChatResponse response) {
+    private Reply reply(String text, Level level, ChatResponse response) {
         if (text.isBlank()) {
             throw new IllegalStateException("The model returned no text");
         }
         Integer tokens = response.getMetadata().getUsage().getTotalTokens();
-        return new Reply(text, nameOf(request.level()), tokens == null ? 0 : tokens);
+        return new Reply(text, nameOf(level), tokens == null ? 0 : tokens);
     }
 
     private String nameOf(Level level) {

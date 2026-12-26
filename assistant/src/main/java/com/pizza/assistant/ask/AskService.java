@@ -21,6 +21,7 @@ import com.pizza.assistant.model.Level;
 import com.pizza.assistant.model.ModelRouter;
 import com.pizza.assistant.model.SafeModels;
 import com.pizza.assistant.model.Turn;
+import com.pizza.assistant.tools.ToolLog;
 import com.pizza.assistant.tools.Toolbox;
 import com.pizza.assistant.tools.ToolboxFactory;
 import org.slf4j.Logger;
@@ -42,13 +43,15 @@ public class AskService {
                       Consumer<String> onText) {
     }
 
-    static final String PROMPT_VERSION = "v4";
     static final String FACTS_MISSING =
             "I can't reach our systems at the moment, and I don't want to guess. Please try again in a few minutes.";
     static final String MODEL_DOWN =
             "Our assistant is not available at the moment. You can still order, or call the store.";
     static final String ANSWER_STOPPED =
             "I could not check my answer, so I would rather not give it. Please ask in other words, or call the store.";
+
+    static final String TOO_MANY_CALLS =
+            "I have searched for long enough and can't answer this. Please ask in other words, or call the store.";
 
     private static final Logger log = LoggerFactory.getLogger(AskService.class);
 
@@ -60,13 +63,15 @@ public class AskService {
     private final ModelRouter router;
     private final SafeModels models;
     private final String version;
+    private final String promptVersion;
     private final ToolboxFactory toolboxes;
     private final Conversations conversations;
 
     public AskService(Brands brands, FixedAnswers fixed, InputGuard inputGuard, OutputGuard outputGuard,
                       AnswerCache cache, ModelRouter router, SafeModels models,
                       ToolboxFactory toolboxes, Conversations conversations,
-                      @Value("${assistant.version:1}") String version) {
+                      @Value("${assistant.version:1}") String version,
+                      @Value("${assistant.prompt}") String promptVersion) {
         this.brands = brands;
         this.fixed = fixed;
         this.inputGuard = inputGuard;
@@ -75,6 +80,7 @@ public class AskService {
         this.router = router;
         this.models = models;
         this.version = version;
+        this.promptVersion = promptVersion;
         this.toolboxes = toolboxes;
         this.conversations = conversations;
     }
@@ -99,7 +105,7 @@ public class AskService {
         Level level = router.choose(question);
         // A complete, easy question has the same answer for everybody, so it doesn't need the conversation.
         boolean forEverybody = level == Level.LIGHT && AnswerCache.isComplete(question);
-        Optional<String> cached = forEverybody && ask.useCache() && !models.liesForDemo() ? cache.find(reader, question) : Optional.empty();
+        Optional<String> cached = forEverybody && ask.useCache() && !models.liesForDemo() && !models.loopsForDemo() ? cache.find(reader, question) : Optional.empty();
         if (cached.isPresent()) {
             conversations.remember(ask.person(), ask.conversationId(), new Turn(question, cached.get()));
             return work.answer(cached.get(), "cache");
@@ -117,6 +123,8 @@ public class AskService {
             problem = checked.finish();
         } catch (UncheckedIOException e) {
             throw e; // the customer closed the page
+        } catch (ToolLog.TooManyCalls e) {
+            return work.stopped("too many tool calls", TOO_MANY_CALLS);
         } catch (RuntimeException e) {
             log.error("Both models failed", e);
             return work.answer(MODEL_DOWN, "fallback");
@@ -197,13 +205,13 @@ public class AskService {
             // One line with everything we need to explain this answer later. In the JSON log, each value is a field.
             // The question itself is not logged, because it may contain personal data.
             log.atInfo().addKeyValue("answeredBy", by).addKeyValue("guard", guard).addKeyValue("brand", brand).addKeyValue("model", modelName)
-                    .addKeyValue("prompt", PROMPT_VERSION).addKeyValue("version", version)
+                    .addKeyValue("prompt", promptVersion).addKeyValue("version", version)
                     .addKeyValue("tools", String.join(", ", tools.log().calls()))
                     .addKeyValue("documents", String.join(", ", tools.log().sources()))
                     .addKeyValue("tokens", tokens).addKeyValue("millis", millis)
                     .log("Answered by {}, model {}, {} tokens, {} ms", by, modelName, tokens, millis);
             return new Answer(text, new Answer.Meta(MDC.get(RequestIdFilter.KEY), version, brand, by, guard,
-                    level == null ? "none" : level.name().toLowerCase(Locale.ROOT), modelName, PROMPT_VERSION,
+                    level == null ? "none" : level.name().toLowerCase(Locale.ROOT), modelName, promptVersion,
                     tools.log().calls(), tools.log().sources(), tokens, firstWords > 0 ? firstWords : millis, millis));
         }
 

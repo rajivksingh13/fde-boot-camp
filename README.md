@@ -14,7 +14,8 @@ It is the hands-on project for the Elevata FDE Bootcamp. It starts small on Day 
 
 - **Start here:** [DAY1.md](DAY1.md), two APIs with AI, streaming, cache, model routing and two brands
 - **Then:** [DAY2.md](DAY2.md), documents, login, refunds and MCP; then what each person may do, attacks, guards and responsible AI
-- **Then:** [DAY3.md](DAY3.md), containers, gateway, tracing, release gate, pipeline and canary; then new prices with Kafka, failures and an incident
+- **Then:** [DAY3.md](DAY3.md), containers, gateway, tracing, release gate, pipeline and canary; then new prices and complaints with Kafka, failures and an incident
+- **To test by hand:** [TEST_SCENARIOS.md](TEST_SCENARIOS.md), every scenario with its input and the expected output
 - **Something is wrong:** [RUNBOOK.md](RUNBOOK.md)
 - **Working with Claude Code:** [CLAUDE.md](CLAUDE.md) explains the project and its rules to Claude.
 

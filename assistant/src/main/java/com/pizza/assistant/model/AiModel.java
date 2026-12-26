@@ -27,6 +27,13 @@ public interface AiModel {
     /** Waits for the complete answer. */
     Reply answer(Request request);
 
+    /**
+     * Sorts a complaint. It has no tools and no conversation, and nobody but our code reads the answer.
+     *
+     * @return JSON as in prompts/complaints-v1.txt, or something else if the model makes a mistake
+     */
+    Reply sort(String complaint, Level level);
+
     /** Hands over each piece of text as soon as the model writes it, and returns the complete answer at the end. */
     Reply stream(Request request, Consumer<String> onText);
 }
