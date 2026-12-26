@@ -19,7 +19,7 @@ Stay calm, and work from top to bottom. First help the customers, then look for 
 | "I can't reach our systems" | The order service or the database is down | `docker compose ps`, then start the missing part |
 | Nobody can sign in, or everybody gets 401 | The order service is down. It also plays the login | Start it. People who are signed in can still ask about the menu |
 | Many answers "I could not check my answer" | The guard stops good answers, or the model has started to invent prices | On **Numbers**, look at `guard`. Compare a stopped question with the documents before you change the guard |
-| Wrong prices | An old or wrong document | Correct the file in `knowledge`, restart |
+| Wrong prices | The price has not arrived, or a wrong document | On the manager page: **Waiting for Kafka**? Then start Kafka. **Sent**, but still wrong? Restart the assistant, it writes the documents again |
 | Strange answers since the last release | The new version | Rollback: send all questions to the old copy, see `gateway/default.conf` |
 | The bill or the tokens jump | Long prompts, a loop, or one customer | Look at the tokens for each question, lower the rate limit |
 

@@ -36,9 +36,14 @@ public class VectorDocuments implements Documents, ApplicationRunner {
         this.embeddings = embeddings;
     }
 
-    /** Calculates the missing vectors only. A passage that hasn't changed already has one. */
     @Override
     public void run(ApplicationArguments args) {
+        refresh();
+    }
+
+    /** Calculates the missing vectors only. A passage that hasn't changed already has one. */
+    @Override
+    public void refresh() {
         List<Content> missing = db.sql("""
                         SELECT DISTINCT p.content_hash AS hash, p.title || ': ' || p.text AS text
                         FROM assistant.passages p

@@ -106,6 +106,7 @@ public class AskService {
         }
 
         List<Turn> history = forEverybody ? List.of() : conversations.history(ask.person(), ask.conversationId());
+        long changes = cache.changes();
         AiModel.Reply reply;
         Optional<String> problem;
         try {
@@ -129,7 +130,7 @@ public class AskService {
         }
 
         if (forEverybody && work.tools.log().onlyDocuments()) {
-            cache.remember(reader, question, reply.text());
+            cache.remember(reader, question, reply.text(), changes);
         }
         conversations.remember(ask.person(), ask.conversationId(), new Turn(question, reply.text()));
         return work.answer(reply.text(), "model");

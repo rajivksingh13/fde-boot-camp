@@ -1,6 +1,8 @@
 spring:
   application:
     name: order-service
+  profiles:
+    active: prices-${PRICES:off}           # kafka: send price changes. off: they wait in the table
   ai:
     mcp:
       server:                              # the second door to this service, for AI apps
@@ -17,6 +19,13 @@ spring:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/pizza
     username: pizza
     password: ${DB_PASSWORD:pizza-local}
+  kafka:
+    bootstrap-servers: ${KAFKA:localhost:9092}
+    producer:
+      properties:                          # give up quickly, because PriceSender tries again anyway
+        max.block.ms: 3000
+        request.timeout.ms: 3000
+        delivery.timeout.ms: 5000
 server:
   port: 8083
   address: ${SERVER_ADDRESS:127.0.0.1}     # reachable from this laptop only
@@ -29,6 +38,9 @@ login:                                     # a small stand-in for the login of t
     ravi:  { brand: meera,    role: manager }
     meena: { brand: nightowl, role: manager }
 logging:
+  level:
+    org.apache.kafka: error                # PriceSender says it once, if Kafka is down
+    org.springframework.kafka.support.LoggingProducerListener: off
   structured:
     format:
       file: logstash                       # one JSON object per line, for Splunk

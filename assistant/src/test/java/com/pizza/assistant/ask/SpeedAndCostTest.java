@@ -100,9 +100,50 @@ class SpeedAndCostTest {
     @Test
     void forgetsAnOldAnswer() {
         AnswerCache cache = new AnswerCache(Duration.ZERO);
-        cache.remember(new Reader("meera", false), "Is there an offer on Tuesday?", "Yes");
+        cache.remember(new Reader("meera", false), "Is there an offer on Tuesday?", "Yes", cache.changes());
 
         assertTrue(cache.find(new Reader("meera", false), "Is there an offer on Tuesday?").isEmpty());
+    }
+
+    @Test
+    void aNewPriceEmptiesTheCacheOfThisBrandOnly() {
+        AnswerCache cache = new AnswerCache(Duration.ofMinutes(10));
+        Reader customer = new Reader("meera", false), manager = new Reader("meera", true), other = new Reader("nightowl", false);
+        for (Reader reader : List.of(customer, manager, other)) {
+            cache.remember(reader, "How much is the Farmhouse pizza?", "300 rupees", cache.changes());
+        }
+
+        cache.forget("meera");
+
+        assertTrue(cache.find(customer, "How much is the Farmhouse pizza?").isEmpty());
+        assertTrue(cache.find(manager, "How much is the Farmhouse pizza?").isEmpty());
+        assertTrue(cache.find(other, "How much is the Farmhouse pizza?").isPresent());
+    }
+
+    @Test
+    void doesNotKeepAnAnswerIfThePriceChangedWhileTheModelWasWriting() {
+        AnswerCache cache = new AnswerCache(Duration.ofMinutes(10));
+        FakeModel fake = new FakeModel(0);
+        AskService slow = TestService.with(new AiModel() {
+            @Override
+            public Reply answer(Request request) {
+                Reply old = fake.answer(request);
+                if (cache.changes() == 0) {
+                    cache.forget("meera"); // the new price arrives now, the model has already read the old one
+                }
+                return old;
+            }
+
+            @Override
+            public Reply stream(Request request, java.util.function.Consumer<String> onText) {
+                return answer(request);
+            }
+        }, orders, cache);
+
+        AskService.Ask question = ask("How much is the Farmhouse pizza?", "asha", null);
+        slow.ask(question);
+        assertEquals("model", slow.ask(question).meta().answeredBy());
+        assertEquals("cache", slow.ask(question).meta().answeredBy());
     }
 
     // Model routing

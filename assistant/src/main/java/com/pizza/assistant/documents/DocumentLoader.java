@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 import com.pizza.assistant.brand.Brands;
+import com.pizza.assistant.prices.PriceStore;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -27,10 +28,12 @@ public class DocumentLoader implements ApplicationRunner {
 
     private final JdbcClient db;
     private final Brands brands;
+    private final PriceStore prices;
 
-    public DocumentLoader(JdbcClient db, Brands brands) {
+    public DocumentLoader(JdbcClient db, Brands brands, PriceStore prices) {
         this.db = db;
         this.brands = brands;
+        this.prices = prices;
     }
 
     @Override
@@ -43,6 +46,7 @@ public class DocumentLoader implements ApplicationRunner {
             int count = load(brand, "public") + load(brand, "staff");
             log.info("Loaded {} passages for {}", count, brand);
         }
+        prices.writeIntoPassages(); // the files have the prices of the first day
     }
 
     private int load(String brand, String audience) throws IOException {

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Order API
-  version: 2.0.0
+  version: 2.1.0
   description: Every call needs a signed token, except the login. The customer, the brand and the role come from the token.
 servers:
   - url: http://localhost:8083
@@ -136,6 +136,39 @@ paths:
         "401": { $ref: "#/components/responses/SignIn" }
         "403": { description: The token is valid, but the role is not manager }
         "409": { description: "No such refund for this brand, or it is already decided" }
+  /v1/staff/prices:
+    get:
+      operationId: prices
+      summary: The prices of the own brand
+      responses:
+        "200":
+          description: In the order of the names
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Price" }
+        "401": { $ref: "#/components/responses/SignIn" }
+        "403": { description: The token is valid, but the role is not manager }
+    put:
+      operationId: changePrice
+      summary: Change a price of the own brand. Everybody else gets it as an event, see price-events.yaml
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ item, priceInr ]
+              properties:
+                item: { type: string, examples: [ Farmhouse pizza ] }
+                priceInr: { type: integer, minimum: 1, maximum: 5000 }
+      responses:
+        "204": { description: Stored. The event follows within seconds }
+        "400": { description: The price is not between 1 and 5000 rupees }
+        "401": { $ref: "#/components/responses/SignIn" }
+        "403": { description: The token is valid, but the role is not manager }
+        "404": { description: This brand has no such item }
 components:
   securitySchemes:
     token: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -159,3 +192,10 @@ components:
         orderId: { type: string }
         amountInr: { type: number }
         status: { type: string, enum: [ PENDING, APPROVED, REJECTED, NOT_LATE_ENOUGH, NEEDS_A_PERSON ] }
+    Price:
+      type: object
+      required: [ item, priceInr, sent ]
+      properties:
+        item: { type: string }
+        priceInr: { type: integer }
+        sent: { type: boolean, description: "False while the event still waits, for example because Kafka is down" }

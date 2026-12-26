@@ -37,6 +37,7 @@ public class AnswerCache {
                     + "|my|me|mine|order|orders|(what|how) about|the (pizza|price|total|first|second|last))\\b");
 
     private final long lifeNanos;
+    private long changes;
     private final Map<String, Entry> entries = new LinkedHashMap<>(16, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, Entry> eldest) {
@@ -59,9 +60,27 @@ public class AnswerCache {
                 ? Optional.empty() : Optional.of(entry.answer());
     }
 
-    /** Call it only for a complete question, answered from documents, without the conversation. */
-    public synchronized void remember(Reader reader, String question, String answer) {
+    /** How often documents have changed. Read it before you search, and give it to {@link #remember}. */
+    public synchronized long changes() {
+        return changes;
+    }
+
+    /**
+     * Call it only for a complete question, answered from documents, without the conversation.
+     *
+     * @param changesBefore if a document has changed since then, the answer may be old already, and we don't keep it
+     */
+    public synchronized void remember(Reader reader, String question, String answer, long changesBefore) {
+        if (changesBefore != changes) {
+            return;
+        }
         entries.put(key(reader, question), new Entry(answer, System.nanoTime() + lifeNanos));
+    }
+
+    /** A document of this brand has changed. */
+    public synchronized void forget(String brand) {
+        changes++;
+        entries.keySet().removeIf(key -> key.startsWith(brand + "/"));
     }
 
     /**

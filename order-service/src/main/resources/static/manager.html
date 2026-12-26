@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Manager: refunds to approve</title>
+<title>Manager: refunds and prices</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Cpath fill=%27%23ffd976%27 d=%27M3 8Q16 1 29 8L16 30z%27/%3E%3Ccircle cx=%2716%27 cy=%2714%27 r=%274%27 fill=%27%23c5301b%27/%3E%3C/svg%3E">
 <style>
 /* The same look as style.css of the assistant. This page belongs to another service, so it has its own copy. */
@@ -43,6 +43,12 @@ tr:last-child td { border-bottom: 0; }
 td b { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
 td:last-child:not(:first-child) { text-align: right; }
 td button + button { margin-left: 8px; }
+h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; }
+section { margin-top: 32px; }
+td input { font: inherit; color: inherit; width: 100px; min-height: 36px; padding: 6px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.tag { border-radius: 6px; padding: 1px 8px; font-size: 13px; font-weight: 600; white-space: nowrap; background: var(--ok-tint); color: var(--ok); }
+.tag.wait { background: var(--fill); color: var(--soft); }
+#problem { margin-top: 10px; color: var(--bad); font-size: 14px; }
 button, select { font: inherit; font-size: 14px; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 8px; min-height: 36px; padding: 6px 12px; cursor: pointer; }
 button { font-weight: 600; }
 button:hover:enabled { background: var(--fill); }
@@ -58,6 +64,10 @@ button.yes:hover:enabled { filter: brightness(.92); background: var(--brand); }
   header, main { padding: 12px 14px; }
   th, td { padding: 10px; }
   td button + button { margin: 6px 0 0; }
+  #prices td { padding: 10px 6px; }
+  #prices td:first-child { padding-left: 10px; }
+  td input { width: 72px; padding: 6px 8px; }
+  .tag { white-space: normal; display: inline-block; }
 }
 </style>
 </head>
@@ -68,14 +78,23 @@ button.yes:hover:enabled { filter: brightness(.92); background: var(--brand); }
 </aside>
 <div>
 <header>
-  <div class="title"><h1>Refunds to approve</h1><p>For store managers: the assistant asks, and nothing is paid until you decide</p></div>
+  <div class="title"><h1>Refunds and prices</h1><p>For store managers: only you can approve a refund or change a price, never the AI</p></div>
   <label>You are <select id="who"><option value="ravi">Ravi, Meera's Pizza</option><option value="meena">Meena, Night Owl Pizza</option><option value="asha">Asha, a customer</option></select></label>
 </header>
 <main>
+<h2>Refunds to approve</h2>
 <div class="table"><table>
   <thead><tr><th>Order</th><th>Amount</th><th></th></tr></thead>
   <tbody id="list" aria-live="polite"></tbody>
 </table></div>
+<section id="price-part" hidden>
+<h2>Prices</h2>
+<div class="table"><table>
+  <thead><tr><th>Item</th><th>Price in rupees</th><th>Assistant</th><th></th></tr></thead>
+  <tbody id="prices"></tbody>
+</table></div>
+<p id="problem" role="alert"></p>
+</section>
 </main>
 </div>
 <script>
@@ -141,14 +160,64 @@ async function load() {
   }
 }
 
+/** @param force false if a price that somebody is typing must stay */
+async function loadPrices(force) {
+  const box = document.getElementById('prices');
+  if (!force && [...box.querySelectorAll('input')].some(input => input === document.activeElement || input.value !== input.defaultValue)) return;
+  const person = who.value;
+  let prices = [];
+  try {
+    const response = await call('/v1/staff/prices');
+    if (response.ok) prices = await response.json();
+  } catch { /* the list of refunds already shows the problem */ }
+  if (person !== who.value) return; // somebody else was chosen in the meantime
+  document.getElementById('price-part').hidden = !prices.length;
+  box.replaceChildren(...prices.map(price => {
+    const row = document.createElement('tr'), input = document.createElement('input'), sent = document.createElement('span'), save = document.createElement('button');
+    Object.assign(input, { type: 'number', min: 1, max: 5000, defaultValue: price.priceInr });
+    input.setAttribute('aria-label', 'Price of ' + price.item);
+    sent.className = price.sent ? 'tag' : 'tag wait';
+    sent.textContent = price.sent ? '✓ Sent' : 'Waiting for Kafka';
+    save.textContent = 'Change';
+    save.onclick = () => changePrice(price.item, input, save);
+    input.onkeydown = event => { if (event.key === 'Enter') save.click(); };
+    row.append(cell(price.item), cell(input), cell(sent), cell(save));
+    return row;
+  }));
+}
+
+async function changePrice(item, input, save) {
+  const problem = document.getElementById('problem');
+  problem.textContent = '';
+  if (!input.value || !input.checkValidity()) {
+    problem.textContent = 'Please type a whole number between 1 and 5000.';
+    return;
+  }
+  save.disabled = true;
+  try {
+    const response = await call('/v1/staff/prices', { method: 'PUT', body: JSON.stringify({ item, priceInr: Number(input.value) }) });
+    if (!response.ok) throw new Error((await response.json()).detail ?? 'HTTP ' + response.status);
+    await loadPrices(true);
+    setTimeout(loadPrices, 1500); // by then, Kafka should have it
+  } catch (error) {
+    problem.textContent = 'Could not change the price: ' + error.message;
+    save.disabled = false;
+  }
+}
+
 who.onchange = () => {
   const nightOwl = who.value === 'meena';
   document.documentElement.dataset.brand = nightOwl ? 'nightowl' : 'meera';
   document.getElementById('brand').textContent = nightOwl ? 'Night Owl Pizza' : "Meera's Pizza";
   load();
+  loadPrices(true);
 };
 load();
-setInterval(() => { if (!document.activeElement?.matches('button')) load(); }, 5000);
+loadPrices(true);
+setInterval(() => {
+  if (!document.activeElement?.matches('button')) load();
+  loadPrices();
+}, 5000);
 </script>
 </body>
 </html>

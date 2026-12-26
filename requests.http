@@ -81,6 +81,25 @@ Authorization: Bearer {{ravi}}
 
 { "approve": true }
 
+### Order API: the prices of the own brand
+GET http://localhost:8083/v1/staff/prices
+Authorization: Bearer {{ravi}}
+
+### Order API: change a price. In Docker, the assistant knows it after about a second
+PUT http://localhost:8083/v1/staff/prices
+Content-Type: application/json
+Authorization: Bearer {{ravi}}
+X-Request-Id: price-1
+
+{ "item": "Farmhouse pizza", "priceInr": 310 }
+
+### Order API: a customer changes a price (expect 403)
+PUT http://localhost:8083/v1/staff/prices
+Content-Type: application/json
+Authorization: Bearer {{asha}}
+
+{ "item": "Farmhouse pizza", "priceInr": 1 }
+
 ### Ask API: the answer as a stream
 POST http://localhost:8082/v1/ask/stream
 Content-Type: application/json

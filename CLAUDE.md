@@ -18,9 +18,10 @@ On Windows use `.\gradlew`, elsewhere `./gradlew`.
 
 ## Structure
 
-- `order-service`: orders and refunds, PostgreSQL, Flyway. Its API is described in `openapi/order-api.yaml`.
+- `order-service`: orders, refunds and prices, PostgreSQL, Flyway. Its API is described in `openapi/order-api.yaml`, its Kafka messages in `openapi/price-events.yaml`.
   - `OrderMcpTools` offers the same logic as MCP tools at `/mcp` (protocol 2026-07-28). `McpCaller` finds out who is calling.
   - `RefundService` holds the money rules. `static/manager.html` is the page where a manager approves.
+  - `prices`: a manager changes a price. It waits in the table until `PriceSender` has sent it to Kafka (outbox).
   - `login`: a small stand-in for the login of a client. `Tokens` writes and checks the signed token (JWT), `TokenFilter` protects `/v1/**` and `/mcp`, `People` holds the settings.
 - `assistant`: the Ask API, the chat page (`static/index.html`) and the quality check (`static/quality.html`). All pages share `static/style.css`; a brand changes only the colours there. Each page says who it is for with a badge (`.for`): Customer, Team or Manager.
   - `ask`: `AskService` decides who answers: `FixedAnswers` (code), `InputGuard`, `AnswerCache`, then the light or strong model, then a fallback text. `AskController` has `/v1/ask` (complete) and `/v1/ask/stream` (server-sent events). `Numbers` counts for `static/numbers.html`. `Conversations` is the memory.
@@ -31,6 +32,7 @@ On Windows use `.\gradlew`, elsewhere `./gradlew`.
   - `tools`: what the model may do. A new `@Tool` class goes into `ToolboxFactory` and `Toolbox.forModel()`. `LoggedTool` wraps the tools that come from MCP.
   - `mcp`: the MCP client, active with `ORDER_TOOLS=mcp`. `McpOrderTools` asks for the tools of one customer, `McpOrderClient` lets the fake model use them. `ToolLog` records the calls.
   - `documents`: `Reader` says who is reading. `PostgresDocuments` searches by words, `VectorDocuments` by meaning (`SEARCH=meaning`) with `Embeddings`. Files from `resources/knowledge/{brand}/{public,staff}` become passages in PostgreSQL, schema `assistant`. `Documents` is the interface for the search.
+  - `prices`: `PriceListener` gets new prices from Kafka, `PriceStore` writes them into the passages, then the cache forgets the brand.
   - `orders`: `OrderClient`, the HTTP client for the order service.
   - `resources/static/questions.txt`: the exam, and `attacks.txt`: tricks and harmless questions that look like one. `QuestionsTest` runs both with the fake model, `quality.html` with any model.
 
@@ -45,7 +47,7 @@ Java 21, Gradle 8.14.3, Spring Boot 4.2.1, Spring AI 2.1.1. Spring Boot 4 differ
 
 1. The assistant never reads the order tables. It calls the order service. Its own tables are in the schema `assistant`.
 2. The customer never comes from the message or from the model, only from the signed token. It is never a tool parameter.
-3. Money, permissions and limits are checked in Java, never only in a prompt. The model can request a refund, but there must never be a tool that approves one.
+3. Money, permissions and limits are checked in Java, never only in a prompt. The model can request a refund, but there must never be a tool that approves one, or that changes a price.
 4. Allergy questions are never answered by a model. After an allergy was mentioned, this also counts for every later question about food in the same conversation.
 5. If facts are missing, say so. Never let the model guess.
 6. Everything must work with `FakeModel`, without a key and without internet.
@@ -57,7 +59,7 @@ Java 21, Gradle 8.14.3, Spring Boot 4.2.1, Spring AI 2.1.1. Spring Boot 4 differ
 12. Documents for staff or for another brand never reach the model. Every search filters by brand and audience in SQL.
 13. The brand and the role come from the signed-in person, never from the question. Both are part of every cache key.
 14. An MCP tool never has a parameter for the customer or the role. A new MCP tool needs a reason and an entry in `OrderMcpToolsTest`.
-15. The settings are profiles: `fake|gemini`, `tools-rest|tools-mcp`, `search-words|search-meaning`. All eight combinations must start.
+15. The settings are profiles: `fake|gemini`, `tools-rest|tools-mcp`, `search-words|search-meaning`. All eight combinations must start. `prices-off|prices-kafka` comes on top: without Docker there is no Kafka, and everything else must still work.
 16. Only answers from documents may be cached, and only for a complete question (`AnswerCache.isComplete`). The model must not see the conversation when it writes such an answer. Never orders, refunds or allergies.
 17. Call a model only through `SafeModels`. If text has already been sent to the customer, never start again with the other model.
 18. Logs are JSON lines in `~/pizza-logs` with a request ID. New values become fields (`addKeyValue`), and never the question or the answer.
@@ -65,6 +67,7 @@ Java 21, Gradle 8.14.3, Spring Boot 4.2.1, Spring AI 2.1.1. Spring Boot 4 differ
 20. Every new address under `/v1` or `/mcp` needs a token. Never log a token, never put it into a URL, and never store it in the browser (`localStorage`).
 21. A new trick or a false alarm becomes a line in `attacks.txt` first, then the guard changes. A guard is only one layer: secrets and permissions are never left to it.
 22. If a tool returns new facts, pass them through `ToolLog.fact`. Otherwise `OutputGuard` stops every answer with these prices.
+23. A price message can arrive twice, late or broken. Compare versions, skip a broken one, and try again if our database fails. Correct the document before the cache is emptied.
 
 ## Simplified on purpose
 
@@ -75,9 +78,6 @@ Java 21, Gradle 8.14.3, Spring Boot 4.2.1, Spring AI 2.1.1. Spring Boot 4 differ
 - The database password in `compose.yaml` and `application.yaml` is for the laptop only.
 
 ## Next steps
-
-Day 3:
-- Kafka: a price change reaches the assistant within seconds
 
 Nice to have:
 - A cache that also finds questions with the same meaning

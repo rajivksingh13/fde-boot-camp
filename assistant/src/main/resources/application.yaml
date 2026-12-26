@@ -10,6 +10,7 @@ spring:
       - ${AI_PROVIDER:fake}                # fake or gemini
       - tools-${ORDER_TOOLS:rest}          # rest: our own tool code, mcp: the tools of the order service
       - search-${SEARCH:words}             # words: the same words, meaning: vectors
+      - prices-${PRICES:off}               # kafka: price changes arrive while we run. Only in Docker, see compose.yaml
   ai:
     model:
       chat: none                           # the profile gemini changes both
@@ -28,6 +29,10 @@ spring:
     password: ${DB_PASSWORD:pizza-local}
   flyway:
     schemas: assistant                     # our own schema, separate from the tables of the order service
+  kafka:
+    bootstrap-servers: ${KAFKA:localhost:9092}
+    consumer:
+      auto-offset-reset: earliest          # a new reader starts with the first message, not with the next one
 server:
   port: 8082
   address: ${SERVER_ADDRESS:127.0.0.1}     # reachable from this laptop only
@@ -43,6 +48,8 @@ assistant:
   opening-hours: "10:00 to 23:00"
   fake-delay-ms: ${FAKE_DELAY_MS:0}        # try 20000 to see what a slow model does
 logging:
+  level:
+    org.apache.kafka: warn                 # it talks a lot
   structured:
     format:
       file: logstash                       # one JSON object per line, for Splunk

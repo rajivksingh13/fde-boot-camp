@@ -27,8 +27,12 @@ final class TestService {
     }
 
     static AskService with(AiModel model, TestOrders orders) {
+        return with(model, orders, new AnswerCache(Duration.ofMinutes(10)));
+    }
+
+    static AskService with(AiModel model, TestOrders orders, AnswerCache cache) {
         return new AskService(BRANDS, new FixedAnswers("10:00 to 23:00"), new InputGuard(), outputGuard(),
-                new AnswerCache(Duration.ofMinutes(10)),
+                cache,
                 new ModelRouter(), new SafeModels(model), new ToolboxFactory(orders, new TestDocuments(), (McpOrderTools) null),
                 new Conversations(), "test");
     }

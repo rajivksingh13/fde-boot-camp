@@ -49,7 +49,7 @@ Wait until `pizza-db` is **healthy**. The tables are created later, when the ser
 .\gradlew test
 ```
 
-You should see 140 tests with the word PASSED (Day 2 is included), and `BUILD SUCCESSFUL`. The tests need no database and no AI key.
+You should see 152 tests with the word PASSED (Day 2 is included), and `BUILD SUCCESSFUL`. The tests need no database and no AI key.
 
 ## 5. Start both services
 

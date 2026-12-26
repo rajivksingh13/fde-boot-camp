@@ -38,7 +38,7 @@ Today you start the services in IntelliJ, and the browser goes straight to the a
 ## Before the demo
 
 1. In IntelliJ, press **Reload All Gradle Projects**.
-2. `.\gradlew test` must end with `BUILD SUCCESSFUL`. There are 140 tests.
+2. `.\gradlew test` must end with `BUILD SUCCESSFUL`. There are 152 tests.
 3. Remove old refunds, see "Do it again" in section 2.
 4. Commit, so that you can always go back.
 

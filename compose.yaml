@@ -18,6 +18,8 @@ x-settings: &settings
   DB_PORT: 5432
   ORDER_SERVICE_URL: http://order-service:8083
   LOG_DIR: /logs
+  PRICES: kafka
+  KAFKA: kafka:9092
 
 services:
   db:                                       # pgvector is PostgreSQL plus vector search
@@ -37,6 +39,26 @@ services:
       timeout: 3s
       retries: 20
 
+  kafka:                                    # carries price changes. Only the containers can reach it, it has no login
+    profiles: [ app ]
+    image: apache/kafka:4.4.0
+    environment:                            # one server that does everything; a client has at least three
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_HEAP_OPTS: -Xmx256m
+    healthcheck:
+      test: ["CMD", "bash", "-c", "</dev/tcp/localhost/9092"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
   order-service:
     profiles: [ app ]
     build: order-service
@@ -47,9 +69,13 @@ services:
       DB_PORT: 5432
       LOG_DIR: /logs
       TOKEN_MINUTES: ${TOKEN_MINUTES:-15}
+      PRICES: kafka
+      KAFKA: kafka:9092
     ports: [ "127.0.0.1:8083:8083" ]
     volumes: [ "${USERPROFILE:-${HOME}}/pizza-logs:/logs" ]
-    depends_on: { db: { condition: service_healthy } }
+    depends_on:
+      db: { condition: service_healthy }
+      kafka: { condition: service_healthy }   # the topic is created at the start
     healthcheck:
       test: ["CMD", "bash", "-c", "</dev/tcp/localhost/8083"]
       interval: 3s

@@ -1,0 +1,37 @@
+asyncapi: 3.0.0
+info:
+  title: Price events
+  version: 1.0.0
+  description: |
+    The order service sends one message for each changed price. Everybody who needs prices can listen.
+    Rules: the key is "brand/item", so changes of one item stay in order. The same message can arrive twice.
+    A receiver ignores a version that it already has. Kafka keeps at least the last message of each key.
+servers:
+  docker:
+    host: kafka:9092
+    protocol: kafka
+channels:
+  prices:
+    address: prices
+    messages:
+      priceChanged: { $ref: "#/components/messages/PriceChanged" }
+operations:
+  sendPrice:
+    action: send
+    summary: Sent by the order service
+    channel: { $ref: "#/channels/prices" }
+components:
+  messages:
+    PriceChanged:
+      headers:
+        type: object
+        properties:
+          X-Request-Id: { type: string, description: "The ID of the call that changed the price, to follow it through all logs" }
+      payload:
+        type: object
+        required: [ brand, item, priceInr, version ]
+        properties:
+          brand: { type: string, examples: [ meera ] }
+          item: { type: string, description: "The heading in the menu", examples: [ Farmhouse pizza ] }
+          priceInr: { type: integer, minimum: 1, maximum: 5000, description: The new price in rupees }
+          version: { type: integer, minimum: 1, description: "1 for the first change of this item, then 2, 3, ..." }
