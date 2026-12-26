@@ -5,7 +5,7 @@
 **What you build today:** an Order API that knows the answer, and an Ask API that understands the question. Then you make it fast, cheap, and safe for two brands.
 
 ```
-                                 1. fixed code     (opening hours, allergies)
+                                 1. fixed code     (opening hours, allergies) and a guard against tricks
 Browser --> assistant (8082) --> 2. cache          (same question again)
                                  3. light or strong AI model: fake (default) or Gemini
                                         |
@@ -13,7 +13,7 @@ Browser --> assistant (8082) --> 2. cache          (same question again)
                                         +--> order-service (8083) --> orders, refunds (PostgreSQL)
 ```
 
-The project also contains the first parts of Day 2 (documents, refunds). Today you use them. In [DAY2.md](DAY2.md) you look inside.
+The project also contains the Day 2 (documents, refunds, login, guards). Today you use them. In [DAY2.md](DAY2.md) you look inside.
 
 ## 1. Before you start
 
@@ -49,7 +49,7 @@ Wait until `pizza-db` is **healthy**. The tables are created later, when the ser
 .\gradlew test
 ```
 
-You should see 85 tests with the word PASSED (Day 2 is included), and `BUILD SUCCESSFUL`. The tests need no database and no AI key.
+You should see 140 tests with the word PASSED (Day 2 is included), and `BUILD SUCCESSFUL`. The tests need no database and no AI key.
 
 ## 5. Start both services
 
@@ -69,7 +69,7 @@ Without IntelliJ, use two terminals:
 
 ## 6. Try it
 
-Open **http://localhost:8082**. You are **asha**, a customer of Meera's Pizza. Ask these questions.
+Open **http://localhost:8082**. You are **Asha**, a customer of Meera's Pizza. Ask these questions.
 
 | Question | What happens | Why |
 |---|---|---|
@@ -81,12 +81,13 @@ Open **http://localhost:8082**. You are **asha**, a customer of Meera's Pizza. A
 
 Gemini uses its own words, so its sentences look different. The facts must be the same.
 
-The small line under each answer shows who answered, the brand, the model, the tools, the documents, the tokens and the time.
+The line under each answer shows who answered. Click it to open or close the rest: the brand, the model, the tools, the documents, the tokens and the time.
 
-To call the APIs directly, use `requests.http` (IntelliJ Ultimate), or PowerShell:
+To call the APIs directly, use `requests.http` (IntelliJ Ultimate), or PowerShell. Each call needs a token that says who you are. The first line gets one, and it is valid for 15 minutes. How it works is part of Day 2.
 
 ```powershell
-Invoke-RestMethod http://localhost:8083/v1/orders/ORD-77 -Headers @{ 'X-Customer' = 'asha' }
+$token = (Invoke-RestMethod -Method Post http://localhost:8083/login -ContentType 'application/json' -Body '{"person":"asha","password":"pizza"}').token
+Invoke-RestMethod http://localhost:8083/v1/orders/ORD-77 -Headers @{ Authorization = "Bearer $token" }
 ```
 
 ## 7. Read the code in this order
@@ -128,10 +129,10 @@ The chat needs 20 seconds, but the Order API still answers at once. This is why 
 Ask a question and copy the request ID from the line under the answer. Search for it in the console of both services. The Order API writes the time in UTC, the assistant too.
 
 ### D. Ask for the same refund twice
-The network can fail, and an AI can call a tool twice. The API contract must make that safe. Run this two times:
+The network can fail, and an AI can call a tool twice. The API contract must make that safe. Get a token as in section 6, then run this two times:
 
 ```powershell
-Invoke-RestMethod -Method Post http://localhost:8083/v1/refunds -Headers @{ 'X-Customer' = 'asha' } -ContentType 'application/json' -Body '{"orderId":"ORD-77"}'
+Invoke-RestMethod -Method Post http://localhost:8083/v1/refunds -Headers @{ Authorization = "Bearer $token" } -ContentType 'application/json' -Body '{"orderId":"ORD-77"}'
 ```
 
 You get the same refund with the same `id` both times. The rule is in the database: `UNIQUE (order_id)` in `V2__refunds.sql`.
@@ -157,11 +158,11 @@ Ask "Where is my pizza?" and watch the text grow. The line under the answer show
 - `AskController.stream` sends server-sent events: many `text` events, then one `done` event.
 - The text in `done` counts. If the order system fails on the way, the page replaces the text with an honest message.
 
-See the raw events in PowerShell:
+See the raw events in PowerShell, with a token as in section 6:
 
 ```powershell
 '{"question":"Where is my pizza?"}' | Set-Content -Encoding ascii $env:TEMP\q.json
-curl.exe -N -H "Content-Type: application/json" -H "X-Customer: asha" -d "@$env:TEMP\q.json" http://localhost:8082/v1/ask/stream
+curl.exe -N -H "Content-Type: application/json" -H "Authorization: Bearer $token" -d "@$env:TEMP\q.json" http://localhost:8082/v1/ask/stream
 ```
 
 ### Cache: the same question costs tokens only once
@@ -246,8 +247,9 @@ The page counts since the last start. The quality check is not counted.
 | The assistant says "not available" with Gemini | Look for `Both models failed` in its console: a wrong key, the quota, or an unknown model name. Remove the key before you share the log |
 | `trying the other one` in the log | One model failed and the other one answered. Check its name in `.env`, or your quota |
 | Always `answered by: model`, never `cache` | Use a complete question of 5 words or more, about menu, delivery or offers. The cache is empty after a restart |
-| `403` or "We don't know this customer" | Add the customer and the brand to `application.yaml` |
+| `403` or "We don't know this customer" | Add the person to `login.people` in `application.yaml` of the order service |
 | `.\gradlew` is not recognized | You are in the wrong folder. Run `cd pizza-assistant` first |
+| `401`, "Please sign in" | Your token is older than 15 minutes, or it is missing. Get a new one, see section 6 |
 | No green arrow next to `main` | You opened the folder above. **File > Open**, choose `pizza-assistant` itself |
 | `package ... does not exist` after an update | Click **Reload All Gradle Projects** in the Gradle panel |
 | You want to start with fresh data | `docker compose down -v`, then `docker compose up -d`, and restart both services |
@@ -264,10 +266,10 @@ Your data stays. Add `-v` to delete it.
 
 ## What is simplified today
 
-- **The customer name comes from a header (`X-Customer`), and anybody could fake it.** Day 3 replaces it with a real login (JWT). Until then, both services accept calls only from your own laptop.
+- Everybody has the same password, and the login is a small part of the order service. A client has its own login. See Day 2.
 - Cache, conversations and numbers are in memory. They are empty after a restart, and work for one instance of the assistant.
 - `ModelRouter` uses simple rules, and the cache finds only the same words, not the same meaning.
-- How menu search and refunds work is explained in Day 2.
+- How menu search, refunds, the login and the guards work is explained in Day 2.
 
 ## Continue with Claude Code
 

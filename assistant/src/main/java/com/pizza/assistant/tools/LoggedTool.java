@@ -34,7 +34,7 @@ record LoggedTool(ToolCallback tool, ToolLog log) implements ToolCallback {
     public String call(String input, ToolContext context) {
         log.called(tool.getToolDefinition().name() + "(" + values(input) + ") via MCP");
         try {
-            return tool.call(input, context);
+            return log.fact(tool.call(input, context));
         } catch (RuntimeException e) {
             log.unavailable("MCP server", e);
             return NO_ANSWER;

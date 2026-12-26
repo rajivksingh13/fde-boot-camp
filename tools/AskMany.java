@@ -19,6 +19,7 @@ import java.util.regex.Pattern;
 public class AskMany {
 
     private static final String[] CUSTOMERS = {"asha", "kiran", "ravi"};
+    private static final Pattern TOKEN = Pattern.compile("\"token\":\"([^\"]*)\"");
     private static final Pattern VERSION = Pattern.compile("\"version\":\"?([^\",}]*)");
 
     public static void main(String[] args) throws Exception {
@@ -26,20 +27,18 @@ public class AskMany {
         int count = args.length > 1 ? Integer.parseInt(args[1]) : 10;
 
         HttpClient http = HttpClient.newHttpClient();
+        Map<String, String> tokens = new TreeMap<>();
+        for (String customer : CUSTOMERS) {
+            tokens.put(customer, signIn(http, customer));
+        }
         Map<String, Integer> results = new TreeMap<>();
         for (int i = 0; i < count; i++) {
             HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:8090/v1/ask"))
                     .header("Content-Type", "application/json")
-                    .header("X-Customer", slow ? CUSTOMERS[i % CUSTOMERS.length] : "kiran")
+                    .header("Authorization", "Bearer " + tokens.get(slow ? CUSTOMERS[i % CUSTOMERS.length] : "kiran"))
                     .POST(HttpRequest.BodyPublishers.ofString("{\"question\": \"When do you open?\"}"))
                     .build();
-            HttpResponse<String> response;
-            try {
-                response = http.send(request, HttpResponse.BodyHandlers.ofString());
-            } catch (ConnectException e) {
-                System.out.println("Nothing answers at http://localhost:8090. Start it with: docker compose --profile app up -d");
-                return;
-            }
+            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
             Matcher version = VERSION.matcher(response.body());
             String result = response.statusCode() == 200 && version.find()
                     ? "answered by version " + version.group(1)
@@ -51,5 +50,25 @@ public class AskMany {
             }
         }
         System.out.println("\nTogether: " + results);
+    }
+
+    /** With the password of the training. The gateway counts the questions for each token. */
+    private static String signIn(HttpClient http, String person) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:8090/login"))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"person\": \"" + person + "\", \"password\": \"pizza\"}"))
+                .build();
+        try {
+            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            Matcher token = TOKEN.matcher(response.body());
+            if (token.find()) {
+                return token.group(1);
+            }
+            System.out.println("Can't sign in as " + person + ": HTTP " + response.statusCode() + ". Wait a minute and try again.");
+        } catch (ConnectException e) {
+            System.out.println("Nothing answers at http://localhost:8090. Start it with: docker compose --profile app up -d");
+        }
+        System.exit(1);
+        return "";
     }
 }

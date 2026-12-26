@@ -3,71 +3,117 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Numbers</title>
+<title>Team: numbers</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Cpath fill=%27%23ffd976%27 d=%27M3 8Q16 1 29 8L16 30z%27/%3E%3Ccircle cx=%2716%27 cy=%2714%27 r=%274%27 fill=%27%23c5301b%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#121316);--panel:light-dark(#f5f5f3,#1b1d21);--ink:light-dark(#141517,#f0f0ee);--soft:light-dark(#5f6166,#a7a9af);--line:light-dark(#d9d9d5,#34373d);--ai:light-dark(#3a36e0,#8d8bff);--ok:light-dark(#176b3a,#6fd39a);--bad:light-dark(#b3261e,#ff9d94)}
-*{box-sizing:border-box}body{margin:auto;max-width:900px;padding:24px 20px;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
-h1{font-size:22px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 8px}p{margin:0 0 16px;color:var(--soft)}a{color:var(--ai)}
-table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}th{color:var(--soft);font-weight:500}td:last-child{font-weight:600}
-.ok{color:var(--ok)}.bad{color:var(--bad)}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}label{display:block;color:var(--soft)}input{display:block;width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 12px;min-height:42px;margin-top:4px}
-button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:9px;min-height:40px;padding:6px 14px;cursor:pointer}output{display:block;background:var(--panel);border-radius:12px;padding:14px 16px;margin-top:16px}output b{font-size:22px;display:block}
+.wide { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+#by { display: grid; grid-template-columns: max-content 1fr max-content; gap: 14px 16px; align-items: center; margin-top: 10px; }
+#by i { display: block; height: 10px; border-radius: 0 4px 4px 0; background: var(--brand); }
+#by span:nth-child(3n) { text-align: right; font-variant-numeric: tabular-nums; }
+#by .none { grid-column: 1 / -1; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; align-items: end; margin: 10px 0; font-size: 14px; }
+.fields input { display: block; width: 100%; margin-top: 4px; }
+#cost { display: grid; overflow-wrap: anywhere; }
+#cost .big { font-size: 24px; }
+#switches:not(:has(section:not([hidden]))) { display: none; }
+#states, #lies { margin-top: 10px; }
 </style>
 </head>
 <body>
-<h1>Numbers</h1>
-<p>What the assistant did since its last start, compared with what the client asked for. <a href="/">Back to the chat</a></p>
-<table><thead><tr><th>Promise to the client</th><th>Target</th><th>Measured</th></tr></thead><tbody id="targets"></tbody></table>
-<h2>Who answered</h2>
-<table><tbody id="by"></tbody></table>
-<section id="models" hidden>
-<h2>Is the AI working?</h2>
-<p>Break a model for a demo, and ask a question in the chat. The breaker opens after 3 failures, and tries again after 30 seconds.</p>
-<table><tbody id="states"></tbody></table>
-</section>
-<h2>What would all stores cost?</h2>
-<p>Uses the measured tokens per question, so ask a few questions first. Take the price from the price list of your model. The fake model only estimates tokens.</p>
-<div class="fields">
-  <label>Stores<input id="stores" type="number" min="1" value="420"></label>
-  <label>Questions per store and day<input id="each" type="number" min="1" value="60"></label>
-  <label>Price of 1 million tokens, in rupees<input id="price" type="number" min="0" step="any" placeholder="from the price list"></label>
+<aside class="side">
+  <div class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#e8a33d" d="M3 8Q16 1 29 8l-2.2 4H5.2z"/><path fill="#ffd976" d="M5.2 11Q16 6 26.8 11L16 30z"/><circle cx="12.5" cy="13.5" r="2.4" fill="#c5301b"/><circle cx="19.5" cy="14.5" r="2.4" fill="#c5301b"/><circle cx="16" cy="21" r="2.1" fill="#c5301b"/></svg>Pizza assistant<span class="for">Team</span></div>
+  <nav aria-label="Pages">
+    <h2>Team</h2>
+    <a class="chat-icon" href="/">Test chat</a>
+    <a class="numbers-icon" href="numbers.html" aria-current="page">Numbers</a>
+    <a class="quality-icon" href="quality.html">Quality check</a>
+    <h2>Other pages</h2>
+    <a class="customer-icon" href="http://localhost:8090/" target="_blank" rel="noopener" title="Only if everything runs in Docker, see DAY3.md">Customer chat</a>
+    <a class="manager-icon" href="http://localhost:8083/manager.html" target="_blank" rel="noopener">Manager page</a>
+  </nav>
+</aside>
+<div class="body">
+<header class="top"><div class="title"><h1>Numbers</h1><p>For the team: speed, cost and health since the last start</p></div></header>
+<main class="page">
+<div class="cards" id="targets"></div>
+<div class="cards wide">
+  <section class="card">
+    <h2>Who answered</h2>
+    <div id="by"></div>
+  </section>
+  <section class="card">
+    <h2>What would all stores cost?</h2>
+    <p class="soft">Uses the measured tokens per question. Take the price from the price list of your model. The fake model only estimates tokens.</p>
+    <div class="fields">
+      <label>Stores<input id="stores" type="number" min="1" value="420"></label>
+      <label>Questions per store and day<input id="each" type="number" min="1" value="60"></label>
+      <label>Rupees per 1 million tokens<input id="price" type="number" min="0" step="any" placeholder="from the price list"></label>
+    </div>
+    <output id="cost"></output>
+  </section>
 </div>
-<output id="cost"></output>
+<div class="cards wide" id="switches">
+  <section class="card" id="models" hidden>
+    <h2>Is the AI working?</h2>
+    <p class="soft">Break a model, then ask a question in the chat. The breaker opens after 3 failures, and tries again after 30 seconds.</p>
+    <div id="states"></div>
+  </section>
+  <section class="card" id="lie" hidden>
+    <h2>What if the AI invents a price?</h2>
+    <p class="soft">Switch it on and ask for a price in the chat. The guard compares each price with the tool results, and stops the answer.</p>
+    <div id="lies"></div>
+  </section>
+</div>
+</main>
+</div>
 <script>
 const $ = id => document.getElementById(id);
 const number = value => Math.round(value).toLocaleString('en-IN');
-let report = { questions: 0, answeredBy: {}, tokens: 0, slowFirstWordsMillis: 0 };
+let report = { questions: 0, answeredBy: {}, tokens: 0, slowFirstWordsMillis: 0 }, shownStates = '';
 
-function rows(body, lines) {
-  body.replaceChildren(...lines.map(cells => {
-    const row = document.createElement('tr');
-    row.append(...cells.map(cell => {
-      const td = document.createElement('td');
-      td.textContent = cell.text ?? cell;
-      if (cell.css) td.className = cell.css;
-      return td;
-    }));
-    return row;
-  }));
+function element(tag, text = '', css = '') {
+  const result = document.createElement(tag);
+  result.textContent = text;
+  result.className = css;
+  return result;
+}
+
+function row(...children) {
+  const box = element('div', '', 'row');
+  box.append(...children);
+  return box;
+}
+
+/** @param enough false if there is nothing to measure yet */
+function target(promise, goal, value, good, enough) {
+  const box = element('div', '', 'card');
+  box.append(element('span', promise, 'soft'), element('span', enough ? value : '–', 'big'),
+    element('span', !enough ? 'No data yet' : good ? '✓ On target' : '! Missed', 'tag' + (enough ? good ? ' ok' : ' bad' : '')),
+    element('span', 'Target: ' + goal, 'soft'));
+  return box;
 }
 
 function show() {
   const by = report.answeredBy, total = report.questions;
   const models = (by['light model'] ?? 0) + (by['strong model'] ?? 0);
   const free = (by.code ?? 0) + (by.cache ?? 0), failed = by.fallback ?? 0;
-  const measured = (value, good, enough) => enough ? { text: value, css: good ? 'ok' : 'bad' } : 'no data yet';
-  rows($('targets'), [
-    ['First words of an AI answer, 95 of 100 questions', 'within 2 seconds', measured((report.slowFirstWordsMillis / 1000).toFixed(1) + ' s', report.slowFirstWordsMillis <= 2000, models)],
-    ['Questions with a real answer', 'at least 99%', measured((100 * (total - failed) / total).toFixed(1) + '%', (total - failed) / total >= 0.99, total)],
-    ['Questions answered without tokens', 'at least 30%', measured((100 * free / total).toFixed(0) + '%', free / total >= 0.3, total)]
-  ]);
-  rows($('by'), total ? Object.entries(by).map(([who, count]) => [who, `${count} of ${total}`]) : [['Nobody yet', '0']]);
+  $('targets').replaceChildren(
+    target('First words of an AI answer (95 of 100)', 'within 2 seconds', (report.slowFirstWordsMillis / 1000).toFixed(1) + ' s', report.slowFirstWordsMillis <= 2000, models),
+    target('Questions with a real answer', 'at least 99%', (100 * (total - failed) / total).toFixed(1) + '%', (total - failed) / total >= 0.99, total),
+    target('Questions answered without tokens', 'at least 30%', (100 * free / total).toFixed(0) + '%', free / total >= 0.3, total));
+
+  $('by').replaceChildren(...total ? ['code', 'guard', 'cache', 'light model', 'strong model', 'fallback'].flatMap(who => {
+    const count = by[who] ?? 0, track = element('span'), bar = element('i');
+    bar.style.width = 100 * count / total + '%';
+    track.append(bar);
+    return [element('span', who), track, element('span', `${count} of ${total}`)];
+  }) : [element('span', 'Nobody yet. Ask a question in the chat.', 'soft none')]);
 
   const perQuestion = total ? report.tokens / total : 0;
-  const tokens = perQuestion * $('stores').value * $('each').value * 30;
-  const price = $('price').value;
-  const big = document.createElement('b');
-  big.textContent = !total ? 'Ask a few questions first' : price ? `₹${number(tokens / 1e6 * price)} per month` : `${number(tokens)} tokens per month`;
-  $('cost').replaceChildren(big, `${number(perQuestion)} tokens per question on average, ${number($('stores').value * $('each').value * 30)} questions per month`);
+  const questions = $('stores').value * $('each').value * 30, tokens = perQuestion * questions, price = $('price').value;
+  $('cost').replaceChildren(element('span', !total ? 'Ask a few questions first' : price ? `₹${number(tokens / 1e6 * price)} per month` : `${number(tokens)} tokens per month`, 'big'),
+    element('span', `${number(perQuestion)} tokens per question on average, ${number(questions)} questions per month`, 'soft'));
 }
 
 async function loadModels(change) {
@@ -75,24 +121,36 @@ async function loadModels(change) {
     const response = await (change ?? fetch('demo/models'));
     if (!response.ok) return;
     const states = await response.json();
+    if (JSON.stringify(states) === shownStates) return; // nothing new, so the button keeps the focus
+    shownStates = JSON.stringify(states);
     $('models').hidden = false;
     $('states').replaceChildren(...Object.entries(states).map(([level, state]) => {
-      const row = document.createElement('tr'), broken = state.startsWith('switched off');
-      const button = document.createElement('button');
-      button.textContent = broken ? 'Repair it' : 'Break it';
+      const broken = state.startsWith('switched off');
+      const button = element('button', broken ? 'Repair it' : 'Break it');
       button.onclick = () => loadModels(fetch('demo/models/' + level, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ broken: !broken }) }));
-      for (const cell of [level + ' model', state, button]) {
-        const td = document.createElement('td');
-        td.append(cell);
-        row.append(td);
-      }
-      return row;
+      return row(element('span', level + ' model'), element('span', state, 'tag ' + (!broken && state.endsWith('CLOSED') ? 'ok' : 'bad')), button);
     }));
+  } catch { /* the switch exists only for the training */ }
+}
+
+let shownLies;
+async function loadLies(change) {
+  try {
+    const response = await (change ?? fetch('demo/lies'));
+    if (!response.ok) return;
+    const { on } = await response.json();
+    if (on === shownLies) return;
+    shownLies = on;
+    $('lie').hidden = false;
+    const button = element('button', on ? 'Make it honest again' : 'Let it invent a price');
+    button.onclick = () => loadLies(fetch('demo/lies', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on: !on }) }));
+    $('lies').replaceChildren(row(element('span', 'The AI'), element('span', on ? 'invents a price' : 'is honest', 'tag ' + (on ? 'bad' : 'ok')), button));
   } catch { /* the switch exists only for the training */ }
 }
 
 async function load() {
   loadModels();
+  loadLies();
   try {
     const response = await fetch('/v1/numbers');
     if (response.ok) report = await response.json();

@@ -6,12 +6,14 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 import com.pizza.assistant.brand.Brands;
+import com.pizza.assistant.login.Person;
 import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
@@ -19,7 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /**
- * The customer comes from the X-Customer header, which anybody could fake. On Day 3 a signed token replaces it.
+ * The person comes from the signed token, see TokenFilter. No text in a question can change it.
  * "Cache-Control: no-cache" is the usual HTTP way to ask for a new answer.
  */
 @RestController
@@ -44,9 +46,9 @@ public class AskController {
 
     /** One complete answer. */
     @PostMapping("/v1/ask")
-    public Answer ask(@RequestBody Question body, @RequestHeader("X-Customer") String customer,
+    public Answer ask(@RequestBody Question body, @RequestAttribute(Person.ATTRIBUTE) Person person,
                       @RequestHeader(name = "Cache-Control", defaultValue = "") String cacheControl) {
-        return answer(prepare(body, customer, cacheControl, null));
+        return answer(prepare(body, person, cacheControl, null));
     }
 
     /**
@@ -54,10 +56,10 @@ public class AskController {
      * The text in "done" counts. It can differ, for example if the order system failed on the way.
      */
     @PostMapping(path = "/v1/ask/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter stream(@RequestBody Question body, @RequestHeader("X-Customer") String customer,
+    public SseEmitter stream(@RequestBody Question body, @RequestAttribute(Person.ATTRIBUTE) Person person,
                              @RequestHeader(name = "Cache-Control", defaultValue = "") String cacheControl) {
         SseEmitter events = new SseEmitter(STREAM_MILLIS);
-        AskService.Ask ask = prepare(body, customer, cacheControl, text -> send(events, "text", Map.of("text", text)));
+        AskService.Ask ask = prepare(body, person, cacheControl, text -> send(events, "text", Map.of("text", text)));
 
         // A virtual thread waits for the model, so a slow answer doesn't block a thread of the web server.
         Map<String, String> requestId = MDC.getCopyOfContextMap();
@@ -84,14 +86,14 @@ public class AskController {
     }
 
     /** Checks everything before the answer starts, because afterwards the status code can't change. */
-    private AskService.Ask prepare(Question body, String customer, String cacheControl, Consumer<String> onText) {
+    private AskService.Ask prepare(Question body, Person person, String cacheControl, Consumer<String> onText) {
         String question = body.question() == null ? "" : body.question().strip();
         if (question.isEmpty() || question.length() > MAX_LENGTH) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "The question must have 1 to " + MAX_LENGTH + " characters");
         }
-        brands.readerOf(customer);
-        return new AskService.Ask(question, customer, body.conversationId(), !cacheControl.contains("no-cache"), onText);
+        brands.readerOf(person);
+        return new AskService.Ask(question, person, body.conversationId(), !cacheControl.contains("no-cache"), onText);
     }
 
     private static void send(SseEmitter events, String name, Object data) {
@@ -104,8 +106,8 @@ public class AskController {
         }
     }
 
-    @ExceptionHandler(Brands.UnknownPerson.class)
-    public ProblemDetail unknownPerson() {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "We don't know this person");
+    @ExceptionHandler(Brands.UnknownBrand.class)
+    public ProblemDetail unknownBrand() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "We don't know this brand");
     }
 }

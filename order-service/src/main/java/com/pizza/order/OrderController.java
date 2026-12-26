@@ -2,19 +2,17 @@ package com.pizza.order;
 
 import java.util.List;
 
+import com.pizza.order.login.Person;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Day 1 only: the customer comes from the X-Customer header, which anybody could fake.
- * In step 7 (Day 3) a signed token (JWT) replaces this header.
- */
+/** The customer comes from the signed token, see TokenFilter. It is never a parameter that the caller can choose. */
 @RestController
 @RequestMapping("/v1/orders")
 public class OrderController {
@@ -26,13 +24,13 @@ public class OrderController {
     }
 
     @GetMapping
-    public List<Order> myOrders(@RequestHeader("X-Customer") String customer) {
-        return orders.findAll(customer);
+    public List<Order> myOrders(@RequestAttribute(Person.ATTRIBUTE) Person person) {
+        return orders.findAll(person.id());
     }
 
     @GetMapping("/{id}")
-    public Order one(@PathVariable("id") String id, @RequestHeader("X-Customer") String customer) {
-        return orders.find(id, customer).orElseThrow(OrderNotFound::new);
+    public Order one(@PathVariable("id") String id, @RequestAttribute(Person.ATTRIBUTE) Person person) {
+        return orders.find(id, person.id()).orElseThrow(OrderNotFound::new);
     }
 
     /** The same answer for "does not exist" and "belongs to someone else", so we reveal nothing. */

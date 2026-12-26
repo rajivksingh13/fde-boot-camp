@@ -24,7 +24,7 @@ public class DocumentTools {
     public List<Passage> searchDocuments(String keywords) {
         log.called("searchDocuments");
         try {
-            List<Passage> found = documents.search(reader, keywords);
+            List<Passage> found = log.fact(documents.search(reader, keywords));
             found.forEach(passage -> log.used(passage.source()));
             return found;
         } catch (RuntimeException e) { // the database, or the model that calculates the vectors

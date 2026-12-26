@@ -12,12 +12,15 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Switches a model off to show what happens. Only for the training: never in production, and the gateway blocks it. */
+/** Breaks a model, or lets it invent a price, to show what happens. Only for the training: never in production, and the gateway blocks it. */
 @RestController
 @ConditionalOnProperty("assistant.demo")
 public class DemoController {
 
     public record Switch(boolean broken) {
+    }
+
+    public record Lies(boolean on) {
     }
 
     private final SafeModels models;
@@ -35,5 +38,16 @@ public class DemoController {
     public Map<String, String> set(@PathVariable("level") String level, @RequestBody Switch body) {
         models.breakForDemo(Level.valueOf(level.toUpperCase(Locale.ROOT)), body.broken());
         return models.states();
+    }
+
+    @GetMapping("/demo/lies")
+    public Lies lies() {
+        return new Lies(models.liesForDemo());
+    }
+
+    @PostMapping("/demo/lies")
+    public Lies setLies(@RequestBody Lies body) {
+        models.lieForDemo(body.on());
+        return lies();
     }
 }

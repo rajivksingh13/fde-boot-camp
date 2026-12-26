@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import com.pizza.assistant.login.Person;
 import com.pizza.assistant.orders.Order;
 import com.pizza.assistant.orders.OrderClient;
 import com.pizza.assistant.orders.Refund;
@@ -21,16 +22,16 @@ public class TestOrders implements OrderClient {
     private final Order kiran = new Order("ORD-91", "2 Vegan Garden", "BAKING", 0, new BigDecimal("640.00"));
 
     @Override
-    public Optional<Order> find(String id, String customer) {
-        return findAll(customer).stream().filter(order -> order.id().equals(id)).findFirst();
+    public Optional<Order> find(String id, Person person) {
+        return findAll(person).stream().filter(order -> order.id().equals(id)).findFirst();
     }
 
     @Override
-    public List<Order> findAll(String customer) {
+    public List<Order> findAll(Person person) {
         if (down) {
             throw new OrdersUnavailable(new RuntimeException("connection refused"));
         }
-        return switch (customer) {
+        return switch (person.id()) {
             case "asha" -> List.of(asha);
             case "kiran" -> List.of(kiran);
             default -> List.of();
@@ -38,8 +39,8 @@ public class TestOrders implements OrderClient {
     }
 
     @Override
-    public Optional<Refund> requestRefund(String orderId, String customer) {
-        return find(orderId, customer).map(order -> {
+    public Optional<Refund> requestRefund(String orderId, Person person) {
+        return find(orderId, person).map(order -> {
             if (order.minutesLate() < 45) {
                 return new Refund(null, orderId, BigDecimal.ZERO, "NOT_LATE_ENOUGH");
             }
@@ -50,7 +51,7 @@ public class TestOrders implements OrderClient {
     }
 
     @Override
-    public List<Refund> refunds(String customer) {
-        return customer.equals("asha") ? List.copyOf(requested) : List.of();
+    public List<Refund> refunds(Person person) {
+        return person.id().equals("asha") ? List.copyOf(requested) : List.of();
     }
 }

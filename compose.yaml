@@ -46,6 +46,7 @@ services:
       DB_HOST: db
       DB_PORT: 5432
       LOG_DIR: /logs
+      TOKEN_MINUTES: ${TOKEN_MINUTES:-15}
     ports: [ "127.0.0.1:8083:8083" ]
     volumes: [ "${USERPROFILE:-${HOME}}/pizza-logs:/logs" ]
     depends_on: { db: { condition: service_healthy } }
@@ -86,7 +87,7 @@ services:
   splunk:                                 # http://localhost:8000, user admin
     profiles: [ splunk ]
     image: splunk/splunk:latest
-    environment:                          # read the licence first, then set these values in .env, see DAY2.md
+    environment:                          # read the licence first, then set these values in .env, see DAY3.md
       SPLUNK_START_ARGS: ${SPLUNK_START_ARGS:-}
       SPLUNK_GENERAL_TERMS: ${SPLUNK_GENERAL_TERMS:-}
       SPLUNK_PASSWORD: ${SPLUNK_PASSWORD:-}

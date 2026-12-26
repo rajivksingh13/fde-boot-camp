@@ -5,6 +5,7 @@ import java.math.RoundingMode;
 import java.util.List;
 import java.util.Optional;
 
+import com.pizza.order.login.Person;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -24,12 +25,10 @@ public class RefundService {
 
     private final OrderRepository orders;
     private final RefundRepository refunds;
-    private final Staff staff;
 
-    public RefundService(OrderRepository orders, RefundRepository refunds, Staff staff) {
+    public RefundService(OrderRepository orders, RefundRepository refunds) {
         this.orders = orders;
         this.refunds = refunds;
-        this.staff = staff;
     }
 
     /** @return empty if this customer has no such order */
@@ -69,14 +68,16 @@ public class RefundService {
         return refunds.findAll(customer);
     }
 
-    /** Only the refunds of the brand that this manager works for. */
-    public List<Refund> pending(String manager) {
-        return refunds.findPending(staff.brandOf(manager));
+    /** Only for a manager, and only the refunds of the own brand. */
+    public List<Refund> pending(Person manager) {
+        manager.mustBeManager();
+        return refunds.findPending(manager.brand());
     }
 
-    public boolean decide(long id, boolean approve, String manager) {
-        boolean done = refunds.decide(id, approve ? "APPROVED" : "REJECTED", manager, staff.brandOf(manager));
-        log.info("Refund {}: approve={} by {}, changed={}", id, approve, manager, done);
+    public boolean decide(long id, boolean approve, Person manager) {
+        manager.mustBeManager();
+        boolean done = refunds.decide(id, approve ? "APPROVED" : "REJECTED", manager.id(), manager.brand());
+        log.info("Refund {}: approve={} by {}, changed={}", id, approve, manager.id(), done);
         return done;
     }
 }

@@ -13,9 +13,9 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
+import com.pizza.order.login.Person;
 import org.junit.jupiter.api.Test;
 
 /** Money rules: the most important tests of this service. */
@@ -23,8 +23,9 @@ class RefundServiceTest {
 
     private final OrderRepository orders = mock(OrderRepository.class);
     private final RefundRepository refunds = mock(RefundRepository.class);
-    private final RefundService service = new RefundService(orders, refunds,
-            new Staff(Map.of("ravi", "meera", "meena", "nightowl")));
+    private final RefundService service = new RefundService(orders, refunds);
+    private final Person ravi = new Person("ravi", "meera", "manager");
+    private final Person meena = new Person("meena", "nightowl", "manager");
 
     private void order(int minutesLate, String total) {
         when(orders.find("ORD-1", "asha")).thenReturn(
@@ -75,16 +76,18 @@ class RefundServiceTest {
         when(refunds.findPending("meera")).thenReturn(List.of(waiting));
         when(refunds.decide(1, "APPROVED", "ravi", "meera")).thenReturn(true);
 
-        assertEquals(List.of(waiting), service.pending("ravi"));
-        assertTrue(service.pending("meena").isEmpty());
-        assertTrue(service.decide(1, true, "ravi"));
-        assertFalse(service.decide(1, true, "meena"));
+        assertEquals(List.of(waiting), service.pending(ravi));
+        assertTrue(service.pending(meena).isEmpty());
+        assertTrue(service.decide(1, true, ravi));
+        assertFalse(service.decide(1, true, meena));
     }
 
     @Test
-    void aStrangerCanNeitherSeeNorDecide() {
-        assertThrows(Staff.UnknownStaff.class, () -> service.pending("nobody"));
-        assertThrows(Staff.UnknownStaff.class, () -> service.decide(1, true, "nobody"));
+    void aCustomerCanNeitherSeeNorDecide() {
+        Person asha = new Person("asha", "meera", "customer");
+
+        assertThrows(Person.NotAllowed.class, () -> service.pending(asha));
+        assertThrows(Person.NotAllowed.class, () -> service.decide(1, true, asha));
         verify(refunds, never()).decide(anyLong(), any(), any(), any());
     }
 

@@ -4,27 +4,27 @@ import java.util.Map;
 import java.util.Set;
 
 import com.pizza.assistant.documents.Reader;
+import com.pizza.assistant.login.Person;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Who belongs to which brand, and who is staff. Both always come from the person who is signed in, never from the
- * question. On Day 3 they move into the signed token (JWT).
+ * The brands of the client.
  *
- * @param brands    ID and name of each brand; the ID is also the folder in resources/knowledge
- * @param customers which customer belongs to which brand
- * @param staff     which store manager belongs to which brand
+ * @param brands ID and name of each brand; the ID is also the folder in resources/knowledge
  */
 @ConfigurationProperties("assistant")
-public record Brands(Map<String, String> brands, Map<String, String> customers, Map<String, String> staff) {
+public record Brands(Map<String, String> brands) {
 
-    /** @throws UnknownPerson if we can't say what this person may see */
-    public Reader readerOf(String person) {
-        boolean isStaff = staff.containsKey(person);
-        String brand = isStaff ? staff.get(person) : customers.get(person);
-        if (brand == null || !brands.containsKey(brand)) {
-            throw new UnknownPerson();
+    /**
+     * What this person may read. Brand and role come from the signed token, never from the question.
+     *
+     * @throws UnknownBrand if the token names a brand that we don't have
+     */
+    public Reader readerOf(Person person) {
+        if (!brands.containsKey(person.brand())) {
+            throw new UnknownBrand();
         }
-        return new Reader(brand, isStaff);
+        return new Reader(person.brand(), person.isManager());
     }
 
     public String name(String brand) {
@@ -35,6 +35,6 @@ public record Brands(Map<String, String> brands, Map<String, String> customers, 
         return brands.keySet();
     }
 
-    public static class UnknownPerson extends RuntimeException {
+    public static class UnknownBrand extends RuntimeException {
     }
 }

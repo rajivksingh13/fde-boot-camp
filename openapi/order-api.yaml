@@ -1,16 +1,51 @@
 openapi: 3.1.0
 info:
   title: Order API
-  version: 1.2.0
+  version: 2.0.0
+  description: Every call needs a signed token, except the login. The customer, the brand and the role come from the token.
 servers:
   - url: http://localhost:8083
+security:
+  - token: []
 paths:
+  /login:
+    post:
+      operationId: signIn
+      summary: A stand-in for the login of the company. Returns a token for 15 minutes.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ person, password ]
+              properties:
+                person: { type: string, examples: [ asha ] }
+                password: { type: string }
+      responses:
+        "200":
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ token, expiresIn ]
+                properties:
+                  token: { type: string }
+                  expiresIn: { type: integer, description: Seconds }
+        "401": { description: Wrong name or password }
+  /login/keys:
+    get:
+      operationId: loginKeys
+      summary: The public key (JWKS), to check the signature of a token
+      security: []
+      responses:
+        "200": { description: A JSON Web Key Set }
   /v1/orders:
     get:
       operationId: myOrders
       summary: The latest orders of the customer, newest first
-      parameters:
-        - $ref: "#/components/parameters/Customer"
       responses:
         "200":
           description: Up to 10 orders
@@ -19,13 +54,12 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/Order" }
-        "400": { description: The X-Customer header is missing }
+        "401": { $ref: "#/components/responses/SignIn" }
   /v1/orders/{id}:
     get:
       operationId: getOrder
       summary: One order of the customer
       parameters:
-        - $ref: "#/components/parameters/Customer"
         - { name: id, in: path, required: true, schema: { type: string, examples: [ ORD-77 ] } }
       responses:
         "200":
@@ -33,14 +67,12 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Order" }
-        "400": { description: The X-Customer header is missing }
+        "401": { $ref: "#/components/responses/SignIn" }
         "404": { description: No such order for this customer }
   /v1/refunds:
     post:
       operationId: requestRefund
       summary: Ask for a refund. The same order never gets a second one, so it is safe to repeat the call.
-      parameters:
-        - $ref: "#/components/parameters/Customer"
       requestBody:
         required: true
         content:
@@ -56,13 +88,11 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Refund" }
-        "400": { description: The X-Customer header is missing }
+        "401": { $ref: "#/components/responses/SignIn" }
         "404": { description: No such order for this customer }
     get:
       operationId: myRefunds
       summary: The refunds of the customer, newest first
-      parameters:
-        - $ref: "#/components/parameters/Customer"
       responses:
         "200":
           description: Up to 10 refunds
@@ -71,12 +101,11 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/Refund" }
+        "401": { $ref: "#/components/responses/SignIn" }
   /v1/staff/refunds:
     get:
       operationId: pendingRefunds
       summary: Refunds of the own brand that wait for a manager
-      parameters:
-        - $ref: "#/components/parameters/Staff"
       responses:
         "200":
           description: Oldest first
@@ -85,13 +114,13 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/Refund" }
-        "403": { description: This person is not a manager }
+        "401": { $ref: "#/components/responses/SignIn" }
+        "403": { description: The token is valid, but the role is not manager }
   /v1/staff/refunds/{id}/decision:
     post:
       operationId: decideRefund
       summary: Approve or reject a refund of the own brand
       parameters:
-        - $ref: "#/components/parameters/Staff"
         - { name: id, in: path, required: true, schema: { type: integer } }
       requestBody:
         required: true
@@ -104,22 +133,14 @@ paths:
                 approve: { type: boolean }
       responses:
         "204": { description: Done }
-        "403": { description: This person is not a manager }
+        "401": { $ref: "#/components/responses/SignIn" }
+        "403": { description: The token is valid, but the role is not manager }
         "409": { description: "No such refund for this brand, or it is already decided" }
 components:
-  parameters:
-    Staff:
-      name: X-Staff
-      in: header
-      required: true
-      description: A stand-in. A signed token with a role replaces it on Day 3.
-      schema: { type: string, examples: [ ravi ] }
-    Customer:
-      name: X-Customer
-      in: header
-      required: true
-      description: A stand-in. A signed token replaces it on Day 3.
-      schema: { type: string, examples: [ asha ] }
+  securitySchemes:
+    token: { type: http, scheme: bearer, bearerFormat: JWT }
+  responses:
+    SignIn: { description: "No token, or it is too old, changed, or not from our login" }
   schemas:
     Order:
       type: object

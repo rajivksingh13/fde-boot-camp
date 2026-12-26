@@ -2,6 +2,7 @@ package com.pizza.assistant.tools;
 
 import java.util.List;
 
+import com.pizza.assistant.login.Person;
 import com.pizza.assistant.orders.OrderClient;
 import com.pizza.assistant.orders.Refund;
 import org.springframework.ai.tool.annotation.Tool;
@@ -17,12 +18,12 @@ public class RefundTools {
     }
 
     private final OrderClient client;
-    private final String customer;
+    private final Person person;
     private final ToolLog log;
 
-    RefundTools(OrderClient client, String customer, ToolLog log) {
+    RefundTools(OrderClient client, Person person, ToolLog log) {
         this.client = client;
-        this.customer = customer;
+        this.person = person;
         this.log = log;
     }
 
@@ -34,7 +35,7 @@ public class RefundTools {
             return new Result("This is not a valid order number", List.of());
         }
         try {
-            return client.requestRefund(id, customer)
+            return log.fact(client.requestRefund(id, person))
                     .map(refund -> new Result(explain(refund), List.of(refund)))
                     .orElseGet(() -> new Result("No such order for this customer", List.of()));
         } catch (OrderClient.OrdersUnavailable e) {
@@ -46,7 +47,7 @@ public class RefundTools {
     public Result myRefunds() {
         log.calledOrders("myRefunds()");
         try {
-            List<Refund> refunds = client.refunds(customer);
+            List<Refund> refunds = log.fact(client.refunds(person));
             return new Result(refunds.isEmpty() ? "This customer has no refunds" : explain(refunds.getFirst()), refunds);
         } catch (OrderClient.OrdersUnavailable e) {
             return notAvailable(e);

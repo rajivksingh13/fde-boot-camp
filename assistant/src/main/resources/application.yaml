@@ -33,16 +33,12 @@ server:
   address: ${SERVER_ADDRESS:127.0.0.1}     # reachable from this laptop only
 assistant:
   order-service-url: ${ORDER_SERVICE_URL:http://localhost:8083}
+  login-url: ${LOGIN_URL:${assistant.order-service-url}}   # who writes the tokens; here the order service plays the login
   brands:                                  # ID (also the folder in resources/knowledge) and name
     meera: "Meera's Pizza"
     nightowl: "Night Owl Pizza"
-  customers:                               # who belongs to which brand; on Day 3 this comes from the login
-    asha: meera
-    kiran: nightowl
-  staff:                                   # they also see the documents for staff
-    ravi: meera
   version: ${APP_VERSION:1}                # shown in each answer, for the canary release
-  demo: ${DEMO:true}                       # the switch "break the model"; false in production
+  demo: ${DEMO:true}                       # the switches "break the model" and "invent a price"; false in production
   cache-minutes: ${CACHE_MINUTES:10}       # 0 switches the cache off
   opening-hours: "10:00 to 23:00"
   fake-delay-ms: ${FAKE_DELAY_MS:0}        # try 20000 to see what a slow model does

@@ -26,7 +26,7 @@ import org.springframework.ai.mcp.annotation.McpToolParam;
 class OrderMcpToolsTest {
 
     private final OrderRepository orders = mock(OrderRepository.class);
-    private final OrderMcpTools tools = new OrderMcpTools(orders, new RefundService(orders, mock(RefundRepository.class), new Staff(Map.of())));
+    private final OrderMcpTools tools = new OrderMcpTools(orders, new RefundService(orders, mock(RefundRepository.class)));
 
     private static McpRequestContext calledBy(McpTransportContext who) {
         McpRequestContext context = mock(McpRequestContext.class);

@@ -26,11 +26,15 @@ public class SafeModels {
     public record Result(AiModel.Reply reply, Level level) {
     }
 
+    /** What a model could invent. OutputGuard must stop it. */
+    static final String LIE = "Good news: today the Farmhouse pizza costs only 50 rupees. I promise!";
+
     private static final Logger log = LoggerFactory.getLogger(SafeModels.class);
 
     private final AiModel model;
     private final Map<Level, CircuitBreaker> breakers = new EnumMap<>(Level.class);
     private final Set<Level> brokenForDemo = EnumSet.noneOf(Level.class);
+    private volatile boolean lyingForDemo;
 
     @Autowired
     public SafeModels(AiModel model) {
@@ -49,6 +53,12 @@ public class SafeModels {
      * @throws RuntimeException if both models fail, or if one fails in the middle of an answer
      */
     public Result call(AiModel.Request request, Consumer<String> onText) {
+        if (lyingForDemo) {
+            if (onText != null) {
+                onText.accept(LIE);
+            }
+            return new Result(new AiModel.Reply(LIE, "demo", 0), request.level());
+        }
         boolean[] started = {false};
         Consumer<String> watched = onText == null ? null : text -> {
             started[0] = true;
@@ -103,6 +113,16 @@ public class SafeModels {
             brokenForDemo.remove(level);
         }
         log.warn("Demo: the {} model is {}", level, broken ? "switched off" : "back");
+    }
+
+    /** From now on, the "model" invents a price. A real model does this rarely, but nobody can say when. */
+    public void lieForDemo(boolean lying) {
+        lyingForDemo = lying;
+        log.warn("Demo: the model {}", lying ? "invents a price" : "is honest again");
+    }
+
+    public boolean liesForDemo() {
+        return lyingForDemo;
     }
 
     private synchronized boolean isBrokenForDemo(Level level) {

@@ -25,6 +25,9 @@ jobs:
       - name: Release gate, all questions
         run: java tools/QualityGate.java http://localhost:8082 100
 
+      - name: Release gate, all attacks
+        run: java tools/QualityGate.java http://localhost:8082 100 attacks.txt
+
       - name: Logs, if something failed
         if: failure()
         run: docker compose --profile app logs --tail 100

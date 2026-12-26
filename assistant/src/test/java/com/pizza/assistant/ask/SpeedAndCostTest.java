@@ -1,5 +1,6 @@
 package com.pizza.assistant.ask;
 
+import static com.pizza.assistant.TestPeople.person;
 import static com.pizza.assistant.ask.TestService.ask;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -33,7 +34,7 @@ class SpeedAndCostTest {
     void theStreamedPiecesAreTheCompleteAnswer() {
         List<String> pieces = new ArrayList<>();
 
-        Answer result = service.ask(new AskService.Ask("Where is my pizza?", "asha", null, true, pieces::add));
+        Answer result = service.ask(new AskService.Ask("Where is my pizza?", person("asha"), null, true, pieces::add));
 
         assertTrue(pieces.size() > 5);
         assertEquals(result.answer(), String.join("", pieces));

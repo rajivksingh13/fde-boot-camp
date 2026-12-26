@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import com.pizza.assistant.RequestIdFilter;
+import com.pizza.assistant.login.Person;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
@@ -33,11 +34,11 @@ public class HttpOrderClient implements OrderClient {
     }
 
     @Override
-    public Optional<Order> find(String id, String customer) {
+    public Optional<Order> find(String id, Person person) {
         try {
             return Optional.ofNullable(http.get()
                     .uri("/v1/orders/{id}", id)
-                    .headers(h -> identify(h, customer))
+                    .headers(h -> identify(h, person))
                     .retrieve()
                     .body(Order.class));
         } catch (HttpClientErrorException.NotFound e) {
@@ -48,11 +49,11 @@ public class HttpOrderClient implements OrderClient {
     }
 
     @Override
-    public List<Order> findAll(String customer) {
+    public List<Order> findAll(Person person) {
         try {
             Order[] found = http.get()
                     .uri("/v1/orders")
-                    .headers(h -> identify(h, customer))
+                    .headers(h -> identify(h, person))
                     .retrieve()
                     .body(Order[].class);
             return found == null ? List.of() : List.of(found);
@@ -62,11 +63,11 @@ public class HttpOrderClient implements OrderClient {
     }
 
     @Override
-    public Optional<Refund> requestRefund(String orderId, String customer) {
+    public Optional<Refund> requestRefund(String orderId, Person person) {
         try {
             return Optional.ofNullable(http.post()
                     .uri("/v1/refunds")
-                    .headers(h -> identify(h, customer))
+                    .headers(h -> identify(h, person))
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(Map.of("orderId", orderId))
                     .retrieve()
@@ -79,11 +80,11 @@ public class HttpOrderClient implements OrderClient {
     }
 
     @Override
-    public List<Refund> refunds(String customer) {
+    public List<Refund> refunds(Person person) {
         try {
             Refund[] found = http.get()
                     .uri("/v1/refunds")
-                    .headers(h -> identify(h, customer))
+                    .headers(h -> identify(h, person))
                     .retrieve()
                     .body(Refund[].class);
             return found == null ? List.of() : List.of(found);
@@ -92,9 +93,9 @@ public class HttpOrderClient implements OrderClient {
         }
     }
 
-    /** Sends who is asking, and the ID of the call, so that both logs can be connected. */
-    private static void identify(HttpHeaders headers, String customer) {
-        headers.set("X-Customer", customer);
+    /** Sends the token on, so the order service checks for itself who is asking. The ID connects the logs of both services. */
+    private static void identify(HttpHeaders headers, Person person) {
+        headers.setBearerAuth(person.token());
         String requestId = MDC.get(RequestIdFilter.KEY);
         if (requestId != null) {
             headers.set(RequestIdFilter.HEADER, requestId);

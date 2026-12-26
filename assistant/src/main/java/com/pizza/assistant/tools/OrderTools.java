@@ -3,6 +3,7 @@ package com.pizza.assistant.tools;
 import java.util.List;
 import java.util.Locale;
 
+import com.pizza.assistant.login.Person;
 import com.pizza.assistant.orders.Order;
 import com.pizza.assistant.orders.OrderClient;
 import org.springframework.ai.tool.annotation.Tool;
@@ -18,12 +19,12 @@ public class OrderTools {
     }
 
     private final OrderClient client;
-    private final String customer;
+    private final Person person;
     private final ToolLog log;
 
-    OrderTools(OrderClient client, String customer, ToolLog log) {
+    OrderTools(OrderClient client, Person person, ToolLog log) {
         this.client = client;
-        this.customer = customer;
+        this.person = person;
         this.log = log;
     }
 
@@ -35,7 +36,7 @@ public class OrderTools {
             return new Result(false, "This is not a valid order number", List.of());
         }
         try {
-            return client.find(id, customer)
+            return log.fact(client.find(id, person))
                     .map(order -> new Result(true, "Found", List.of(order)))
                     .orElseGet(() -> new Result(false, "No such order for this customer", List.of()));
         } catch (OrderClient.OrdersUnavailable e) {
@@ -47,7 +48,7 @@ public class OrderTools {
     public Result myOrders() {
         log.calledOrders("myOrders()");
         try {
-            List<Order> orders = client.findAll(customer);
+            List<Order> orders = log.fact(client.findAll(person));
             return new Result(!orders.isEmpty(), orders.isEmpty() ? "This customer has no orders" : "Found", orders);
         } catch (OrderClient.OrdersUnavailable e) {
             return notAvailable(e);

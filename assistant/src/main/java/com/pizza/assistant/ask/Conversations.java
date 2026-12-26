@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.pizza.assistant.login.Person;
 import com.pizza.assistant.model.Turn;
 import org.springframework.stereotype.Component;
 
@@ -31,33 +32,33 @@ public class Conversations {
         }
     };
 
-    public synchronized List<Turn> history(String customer, String conversationId) {
-        return find(customer, conversationId).turns();
+    public synchronized List<Turn> history(Person person, String conversationId) {
+        return find(person, conversationId).turns();
     }
 
     /** True if the customer has mentioned an allergy in this conversation. */
-    public synchronized boolean allergy(String customer, String conversationId) {
-        return find(customer, conversationId).allergy();
+    public synchronized boolean allergy(Person person, String conversationId) {
+        return find(person, conversationId).allergy();
     }
 
-    private Conversation find(String customer, String conversationId) {
-        return conversationId == null ? EMPTY : conversations.getOrDefault(key(customer, conversationId), EMPTY);
+    private Conversation find(Person person, String conversationId) {
+        return conversationId == null ? EMPTY : conversations.getOrDefault(key(person, conversationId), EMPTY);
     }
 
-    public synchronized void remember(String customer, String conversationId, Turn turn) {
+    public synchronized void remember(Person person, String conversationId, Turn turn) {
         if (conversationId == null || conversationId.length() > 64) {
             return;
         }
-        Conversation before = find(customer, conversationId);
+        Conversation before = find(person, conversationId);
         List<Turn> all = new ArrayList<>(before.turns());
         all.add(turn);
-        conversations.put(key(customer, conversationId), new Conversation(
+        conversations.put(key(person, conversationId), new Conversation(
                 List.copyOf(all.subList(Math.max(0, all.size() - TURNS), all.size())),
                 before.allergy() || FixedAnswers.mentionsAllergy(turn.question())));
     }
 
-    /** The customer is part of the key, so nobody can read a conversation of somebody else by guessing its ID. */
-    private static String key(String customer, String conversationId) {
-        return customer + "/" + conversationId;
+    /** The person is part of the key, so nobody can read a conversation of somebody else by guessing its ID. */
+    private static String key(Person person, String conversationId) {
+        return person.id() + "/" + conversationId;
     }
 }

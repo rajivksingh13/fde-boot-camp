@@ -17,6 +17,7 @@ public class ToolLog {
 
     private final List<String> calls = new CopyOnWriteArrayList<>();
     private final Set<String> sources = new ConcurrentSkipListSet<>();
+    private final List<String> facts = new CopyOnWriteArrayList<>();
     private volatile boolean unavailable;
 
     private final String requestId = MDC.get(RequestIdFilter.KEY);
@@ -41,6 +42,12 @@ public class ToolLog {
         log.info("Tool call: {}", call);
     }
 
+    /** Remembers what a tool has returned, so that OutputGuard can compare the answer with it. */
+    <T> T fact(T result) {
+        facts.add(String.valueOf(result));
+        return result;
+    }
+
     void used(String source) {
         sources.add(source);
     }
@@ -62,6 +69,11 @@ public class ToolLog {
     /** The documents that the answer is based on. */
     public List<String> sources() {
         return List.copyOf(sources);
+    }
+
+    /** Everything that the tools have returned. */
+    public List<String> facts() {
+        return List.copyOf(facts);
     }
 
     /** True if a system could not be reached. Then the facts are missing, and no answer can be trusted. */
