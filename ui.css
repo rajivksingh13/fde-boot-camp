@@ -1,0 +1,141 @@
+/* The look of the page around the diagrams. Delete the line with ui.css in index.html to get the old look back.
+   Diagrams keep their own colours, and no height or width of the big areas is set here, so they keep their size. */
+.steps,header,.bar,.dock,.drawer,.abt,.pop-card,.pg,.calc{
+  --ink:light-dark(#15203a,#eef1f7);--soft:light-dark(#54607a,#a7afbd);--rule:light-dark(#dde3ee,#2a2f39);--line:light-dark(#b3bdd0,#555c6a);
+  --panel:light-dark(#f4f6fb,#14171d);--card:light-dark(#fff,#1a1e26);--hover:light-dark(#edf0fb,#232936);--tint:light-dark(#ecebff,#25244d);
+  --lift:light-dark(#15203a26,#0008);color:var(--ink)}
+button,.trip button,.rd button{transition:background-color .15s,border-color .15s,color .15s}
+nav,.say,.pane,.src,.fg,.abt,.pop-card,.stage,.calc{scrollbar-width:thin;scrollbar-color:light-dark(#9aa6bc,#5d6676) transparent}
+
+/* Left rail: always dark. The dark values of all colours come from color-scheme */
+nav{color-scheme:dark;--ink:#f3f6fc;--soft:#aebad0;--rule:#ffffff1c;--line:#64748f;--bg:#101b33;--ai:#a5a3ff;--card:#1b2947;background:light-dark(#101b33,#101b33);color:var(--ink);border:0;scrollbar-color:#4a5a78 transparent}
+:root[data-theme=dark] nav{background:#0b111f}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) nav{background:#0b111f}}
+.brand svg{--ink:#5551f2;--bg:#fff;--ai:#ffc857}.brand h1{letter-spacing:-.01em}
+nav .day{padding:8px 0 6px}nav .day h2{display:block}nav .day h2 button:hover,nav li button:not(.inf):hover{background:#ffffff12;color:#fff}
+nav .day h2 small{color:var(--soft);white-space:nowrap}
+nav .day h2::after{content:"";display:block;height:4px;margin:0 10px 8px 32px;border-radius:2px;background:linear-gradient(90deg,#8582ff calc(var(--p,0)*100%),#ffffff1f 0)}
+nav .mh{color:#fff;padding-top:14px}
+nav li button:not(.inf){border-radius:8px}
+nav li button i{width:14px;height:14px;margin-left:0;border:1.5px solid var(--line);display:grid;place-items:center}
+nav li button.seen i{border-color:transparent;background:#ffffff26}
+nav li button.seen i::after{content:"";width:6px;height:3px;border:solid #dfe5f5;border-width:0 0 1.6px 1.6px;transform:translateY(-1px) rotate(-45deg)}
+nav li button[aria-current=true],nav li button[aria-current=true]:not(.inf):hover{background:#4a46ea;color:#fff}
+nav li button[aria-current=true] small{opacity:1}
+nav li button[aria-current=true] i{background:#fff;border-color:#fff}nav li button[aria-current=true] i::after{border-color:#4a46ea!important}
+nav li button[aria-current=true]:not(.seen) i::after{content:none}
+nav li .inf{border-color:transparent;font-family:Georgia,serif;font-style:italic;font-size:14px;background:#ffffff14}
+nav li .inf:hover,nav li .inf[aria-expanded=true]{background:#fff;border-color:#fff;color:#101b33}
+nav li [aria-current=true]+.inf{border-color:transparent;background:#ffffff2e;color:#fff}
+
+/* The nine steps of the project */
+.steps{background:var(--bg);gap:0;justify-content:space-between}
+.steps button{border-radius:8px;position:relative;padding:0 10px}
+.steps button b{border-color:var(--line);color:var(--soft);font-variant-numeric:tabular-nums}
+.steps button:hover{background:var(--hover)}
+.steps .dn b{background:var(--tint);border-color:transparent;color:var(--ai)}
+.steps [aria-current=step],.steps [aria-current=step]:hover{background:var(--tint);color:var(--ai);font-weight:600}
+
+/* Title, scenarios and tools */
+header{background:var(--panel)}
+.ttl button{border-color:var(--line);color:var(--ink);background:var(--card);font-weight:500}
+.ttl button:hover{background:var(--hover);border-color:var(--ai);color:var(--ai)}
+.modes{background:light-dark(#e6eaf4,#1d222c)}
+.modes button:hover{color:var(--ink)}
+.modes button[aria-pressed=true]{color:var(--ai);font-weight:600;box-shadow:0 1px 3px var(--lift)}
+.tools button{background:none;border-color:transparent;color:var(--soft)}
+.tools button:hover{background:var(--hover);border-color:transparent;color:var(--ai)}
+.tools [aria-pressed=true],.tools [aria-pressed=true]:hover{background:var(--tint);color:var(--ai)}
+
+/* Buttons under the diagram */
+.bar>button,.end button{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:8px;border-color:var(--line)}
+.bar>button:hover:enabled,.end button:hover:enabled{background:var(--hover);border-color:var(--ai);color:var(--ai)}
+#code[aria-pressed=true],#play[aria-pressed=true]{background:var(--tint);border-color:var(--ai);color:var(--ai)}
+#next,#next:hover:enabled{color:light-dark(#fff,#0f1012);border-color:transparent}
+#next:hover:enabled{background:light-dark(#2b27c4,#a5a3ff)}
+.bar button::before{content:"";flex:none;width:12px;height:12px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+#back{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M8 1.500L3.500 6 8 10.500' fill='none' stroke='%23000' stroke-width='1.800' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+#next{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M4 1.500L8.500 6 4 10.500' fill='none' stroke='%23000' stroke-width='1.800' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");flex-direction:row-reverse}
+#code{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M4 2.500L.8 6 4 9.500M8 2.500L11.200 6 8 9.500' fill='none' stroke='%23000' stroke-width='1.500' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+#play{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.500 1.200v9.600L10.500 6z'/%3E%3C/svg%3E")}
+#play[aria-pressed=true]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.500 1.500h2.500v9H2.500zM7 1.500h2.500v9H7z'/%3E%3C/svg%3E")}
+.tl button::before{content:none}.tl button{border-radius:0}.tl button:hover{color:var(--ink);border-color:var(--c)}
+
+/* Situation: the bar on the left has the colour of the step (problem, what we do, result) */
+.say{--c:var(--line);box-shadow:inset 4px 0 var(--c)}
+.say:has(.role.r0:not([hidden])){--c:var(--ink)}.say:has(.role.r1:not([hidden])){--c:var(--ai)}.say:has(.role.r2:not([hidden])){--c:var(--ok)}.say:has(.role.bad:not([hidden])){--c:var(--warn)}.say:has(.role.opt:not([hidden])){--c:var(--soft)}
+.trip button{background:color-mix(in srgb,var(--c) 7%,var(--card));border-color:color-mix(in srgb,var(--c) 35%,transparent)}
+.trip button:hover{background:var(--c);color:var(--bg)}
+
+/* Tabs and their content */
+.tabs{background:var(--bg)}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected=true]{color:var(--ai);border-color:var(--ai);font-weight:600}
+.pane th,.uct th{font-weight:600}
+.pane ul li::before{border-color:var(--ai);border-radius:4px}
+.wl .live td:first-child{box-shadow:inset 3px 0 var(--ai);padding-left:9px}
+.wh button{border-color:var(--line)}.wh button:hover{border-color:var(--ai);color:var(--ai)}.wh [aria-pressed=true]{background:var(--tint);border-color:var(--ai);color:var(--ai)}
+.see button:hover{background:var(--hover)}.see [aria-current=step]{color:var(--ai)}
+.res0{background:color-mix(in srgb,var(--ok) 9%,var(--bg))}
+
+/* Code panel */
+.drawer{box-shadow:-24px 0 60px var(--lift)}
+.drawer header{background:var(--panel);border-bottom:1px solid var(--rule)}
+.drawer header button{background:var(--card);border-color:var(--line)}.drawer header button:hover{border-color:var(--ai);color:var(--ai)}
+.files button{background:var(--card);border-color:var(--line)}.files button:hover{border-color:var(--ai);color:var(--ai)}
+.files button[aria-pressed=true]{background:var(--tint);border-color:var(--ai);color:var(--ai);font-weight:600}
+.drawer .src{color-scheme:dark;--ink:#e8edf8;--soft:#97a5bf;--ai:#aeacff;--ok:#6fdcab;background:#101b33;color:var(--ink)}
+
+/* Cards that open over the page */
+.abt{border:0;border-radius:16px;box-shadow:0 24px 70px #0b132b59,0 0 0 200vmax #0b132b6b}
+.abt h4{letter-spacing:-.005em}
+.pop-card{border:0;border-radius:14px;box-shadow:0 0 0 1px var(--rule),0 18px 50px var(--lift)}
+.pop-card .x:hover,.abt .x:hover{background:var(--hover);color:var(--ai)}
+.pop-card .cn button{border-color:var(--line)}.pop-card .cn button:hover{background:var(--hover);border-color:var(--ai);color:var(--ai)}
+.pop-card .go,.abt .go{background:var(--ai);color:light-dark(#fff,#0f1012)}.pop-card .go:hover,.abt .go:hover{background:light-dark(#2b27c4,#a5a3ff)}
+.tip{background:#101b33;color:#f3f6fc;border-radius:10px;box-shadow:0 12px 34px #0b132b4d}.tip p+p{border-color:#ffffff30}
+
+/* Overview pages and the calculator */
+.pg .ld{letter-spacing:-.008em}
+.rd{border-color:var(--rule);box-shadow:0 1px 2px var(--lift);background:var(--card)}.rd li+li{border-color:var(--rule)}.rd i{background:var(--tint);color:var(--ai)}.rd button:hover{background:var(--hover)}.rd button:hover i{background:var(--ai);color:light-dark(#fff,#0f1012)}
+.uct th{background:var(--panel);padding:8px 20px 8px 14px;border-bottom:1px solid var(--rule)}.uct td{padding-left:14px}.uct tbody tr:hover{background:var(--panel)}
+.pre button{background:var(--card)}.pre button:hover{border-color:var(--ai);color:var(--ai)}.pre [aria-pressed=true],.pre [aria-pressed=true]:hover{background:var(--tint);border-color:var(--ai);color:var(--ai);font-weight:600}
+
+@media(max-width:860px){nav{border-radius:0}#menu{color:#fff}.steps{justify-content:flex-start}.uct th,.uct td{padding-left:0}}
+.see .r2 i{color:light-dark(#08633c,#5fd6a0)}
+
+/* Scenario tabs as a journey: arrow = it follows from the one before, "or" = another option or another case */
+.modes{gap:0;align-items:center}
+.modes button{position:relative;padding:0 10px}
+.modes .cx{flex:none;width:14px;height:12px;color:light-dark(#6d7992,#8b95a8);background:currentColor;-webkit-mask:var(--a) center/contain no-repeat;mask:var(--a) center/contain no-repeat;--a:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 12'%3E%3Cpath d='M1.500 6h10.500M8.500 2.500L12 6 8.500 9.500' fill='none' stroke='%23000' stroke-width='1.600' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.modes .cx.or{width:auto;height:auto;padding:0 3px;background:none;-webkit-mask:none;mask:none;color:var(--soft);font:500 12.5px/1 var(--sans)}.modes .cx.or::before{content:"or"}
+.modes button.dn::after{content:"";position:absolute;top:-5px;right:0;width:14px;height:14px;border-radius:50%;box-shadow:0 0 0 2px var(--panel);background:var(--m) center/9px no-repeat var(--k);--k:#0b7a4b;--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.500 5.300L4 7.800 8.500 2.500' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+/* orange ! = the problem remains, grey dash = works, but not our choice */
+.modes button.no::after{--k:#a35a00;--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 1.300v4.300M5 8.600v.01' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")}
+.modes button.opt::after{--k:#5b6680;--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2.200 5h5.600' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")}
+.modes button span{display:block;overflow:hidden;text-overflow:ellipsis}
+header.tight .modes button{padding:0 1px 0 4px;overflow:visible;min-width:0}header.tight .modes button[aria-pressed=true]{padding:0 6px}header.tight .modes .cx:not(.or){width:10px}
+#mtip{position:fixed;z-index:30}
+
+/* About is the same as the round "i" in the left panel, so it is shown only when that panel is hidden (also on a phone) */
+@media(min-width:861px){.app:not(.wide) #abt{display:none}}
+
+/* Day 4: its second name, and the steps of the other days as numbers only */
+nav .day h2 em{display:block;font-style:normal;font-weight:500;font-size:13px;color:var(--soft)}
+#title em{font-style:normal;font-size:14px;font-weight:600;color:var(--ai);background:var(--tint);border-radius:7px;padding:3px 10px;margin-left:8px;vertical-align:2px}
+@media(min-width:861px){.steps .sm{font-size:0;gap:0;padding:0 4px}}
+@media(min-width:1181px) and (max-width:1500px){.steps{padding-left:16px;padding-right:16px}.steps button{padding:0 5px;gap:5px;font-size:13.5px}.steps .sm{padding:0 2px;gap:0;font-size:0}.steps span{margin:5px 2px}}
+@media(min-width:1181px) and (max-width:1340px){.steps{padding-left:12px;padding-right:12px}.steps button{padding:0 3px;gap:4px;font-size:13px}.steps .sm{padding:0 1px;gap:0;font-size:0}}
+@media(min-width:1280px){.tl .r2.bad{min-width:131px}.tl .r2.opt{min-width:98px}}
+
+/* The details (steps, data flow, code ...) are hidden until somebody asks for them. The simulation gets the space. */
+#det{float:right;margin:0 0 6px 16px;display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:14px;font-weight:500}
+#det:hover{border-color:var(--ai);color:var(--ai)}
+#det::after{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(45deg)}
+.app.det #det{border-color:var(--ai);color:var(--ai);background:var(--aibg)}
+.app.det #det::after{transform:rotate(-135deg)}
+.app.focus #det{display:none}
+.app:not(.det) .con{display:none}
+.app:not(.det):not(.focus) .dock{grid-template-columns:minmax(0,1fr)}
+@media(min-width:861px){.app:not(.det):not(.focus) .dock{height:calc(114px + 4vw)}}
+.app:not(.det) .say p{max-width:120ch}
