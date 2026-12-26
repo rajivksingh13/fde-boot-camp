@@ -22,6 +22,7 @@
 | | A server fails: no single point of failure | Section 9 | `gateway/default.conf` |
 | | An incident on Friday evening | Section 10 | `RUNBOOK.md` |
 | 9 Finale | All together | Section 11 | Everything |
+| Afterwards | From laptop to cloud | Section 12 | `compose.yaml` |
 
 ```
                                         +--> documents (PostgreSQL, schema "assistant")
@@ -516,7 +517,63 @@ One evening in the life of the assistant, in 10 minutes and without a break. Eac
 | 8 | Copy the request ID of the last answer and follow it with `Trace.java` | 3 |
 | 9 | Start copy A again, and let the gate decide: exam and attacks | 3 |
 
-## 12. Clean up
+## 12. From laptop to cloud
+
+A talk of 5 minutes, without a demo. Somebody will ask: "Why Docker? How do I do this in Google Cloud, Azure or AWS?"
+
+**The short answer:** "Docker is not the demo version of the cloud. It is the same container. Today it runs on a laptop, so nobody needs a cloud account, nobody pays, and we can break things safely. At a client, the same image runs in the cloud, and the cloud replaces the parts around it."
+
+### Is this a real gateway, load balancer, MCP server and client?
+
+Yes, they are real, only small:
+
+| Part | What we run | You saw it in | What the cloud adds |
+|---|---|---|---|
+| Gateway | nginx limits the questions of each customer and hides the team pages | Section 2 | Central login, API keys, contracts, reports |
+| Load balancer | The same nginx: it shares the conversations between copy A and copy B, and uses the other copy if one stops | Sections 6 and 9 | Many servers, several data centres, certificates |
+| MCP server | The order service at `/mcp` | [DAY2.md](DAY2.md), section 9 | A company login, and a list of all MCP servers |
+| MCP client | Our assistant with `ORDER_TOOLS=mcp`, and Claude Code | [DAY2.md](DAY2.md), section 9 | Nothing new. It gets another address and another token |
+
+### How do I do the same in my cloud?
+
+| Our part | Google Cloud | Azure | AWS |
+|---|---|---|---|
+| Containers | Cloud Run or GKE | Container Apps or AKS | ECS or EKS |
+| Place for the images | Artifact Registry | Container Registry | ECR |
+| Load balancer | Cloud Load Balancing | Application Gateway or Front Door | Application Load Balancer |
+| API gateway | Apigee | API Management | API Gateway |
+| MCP | Your server on Cloud Run or GKE | API Management: makes an MCP server from a REST API | Bedrock AgentCore Gateway: one place for all tools |
+| PostgreSQL | Cloud SQL | Database for PostgreSQL | RDS |
+| Kafka | Managed Service for Apache Kafka | Event Hubs (speaks the Kafka protocol) | MSK |
+| Shared memory (Redis) | Memorystore | Managed Redis | ElastiCache |
+| AI model | Gemini Enterprise Agent Platform (before: Vertex AI) | Microsoft Foundry | Bedrock |
+| Login | Identity Platform | Entra External ID for customers, Entra ID for staff | Cognito |
+| Secrets | Secret Manager | Key Vault | Secrets Manager |
+| Logs | Cloud Logging | Azure Monitor | CloudWatch |
+
+Names change often. Check them before you promise something to a client: [Google's comparison](https://docs.cloud.google.com/docs/get-started/aws-azure-gcp-service-comparison), [Microsoft's comparison](https://learn.microsoft.com/azure/architecture/aws-professional/services).
+
+**The way is the same in each cloud:**
+
+1. Put the two images into the registry of the cloud.
+2. Create the database and Kafka.
+3. Start the containers, and give them the new addresses.
+4. Put the gateway in front. Only the gateway is public.
+5. Let the release gate decide, as in section 4.
+
+### What changes, and what doesn't?
+
+| Group | What |
+|---|---|
+| Stays the same | The images, the APIs, the rules in Java, the guards, the 27 questions and 30 attacks, the MCP tools |
+| Only a setting | `DB_HOST`, `DB_PORT`, `DB_PASSWORD`, `KAFKA`, `ORDER_SERVICE_URL`. Look at `compose.yaml` |
+| Real work | The login of the client, a login for Kafka, the chat memory in Redis, keys in a vault, private networks. For another AI model: one more class next to `GeminiModel` |
+
+**"Which cloud is the best one?"** The one where the data and the login of the client already are. An FDE rarely chooses the cloud.
+
+**Discuss:** which of our parts would you move first, and which one has the most real work?
+
+## 13. Clean up
 
 ```powershell
 docker compose --profile app --profile splunk down
@@ -525,7 +582,7 @@ docker compose up -d
 
 The first command stops everything and keeps your data. The second one starts only the database again, for work with IntelliJ.
 
-## 13. If it doesn't work
+## 14. If it doesn't work
 
 | Problem | Solution |
 |---|---|
@@ -543,7 +600,7 @@ The first command stops everything and keeps your data. The second one starts on
 | `Can't sign in` in a tool | The order service plays the login. `docker compose --profile app ps` must show it as healthy |
 | `AskMany.java` says 429 at the sign-in | Too many sign-ins in a minute. Wait a moment |
 
-## 14. What is simpler than in a real project
+## 15. What is simpler than in a real project
 
 | Here | At a client |
 |---|---|
@@ -558,7 +615,7 @@ The first command stops everything and keeps your data. The second one starts on
 
 **Only on the bootcamp page, not in this code:** Kubernetes, Helm and GitOps, more copies when many customers arrive, an alert that wakes somebody up, a second AI that judges answers in the gate, a second AI provider, and a second region.
 
-## 15. Read the code in this order
+## 16. Read the code in this order
 
 1. `assistant/Dockerfile`, then `compose.yaml`: what runs where
 2. `gateway/default.conf`: limit, canary, backup copy
@@ -567,7 +624,7 @@ The first command stops everything and keeps your data. The second one starts on
 5. `openapi/price-events.yaml`, then `PriceSender.java` and `PriceListener.java`: how a new price travels
 6. `model/CircuitBreaker.java`, then `SafeModels.java`: what happens when a model fails
 
-## 16. Next, with Claude Code
+## 17. Next, with Claude Code
 
 Commit first. Then start `claude` in this folder and give it one task at a time:
 
