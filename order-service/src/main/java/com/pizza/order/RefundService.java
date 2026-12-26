@@ -24,10 +24,12 @@ public class RefundService {
 
     private final OrderRepository orders;
     private final RefundRepository refunds;
+    private final Staff staff;
 
-    public RefundService(OrderRepository orders, RefundRepository refunds) {
+    public RefundService(OrderRepository orders, RefundRepository refunds, Staff staff) {
         this.orders = orders;
         this.refunds = refunds;
+        this.staff = staff;
     }
 
     /** @return empty if this customer has no such order */
@@ -67,13 +69,14 @@ public class RefundService {
         return refunds.findAll(customer);
     }
 
-    public List<Refund> pending() {
-        return refunds.findPending();
+    /** Only the refunds of the brand that this manager works for. */
+    public List<Refund> pending(String manager) {
+        return refunds.findPending(staff.brandOf(manager));
     }
 
-    public boolean decide(long id, boolean approve, String staff) {
-        boolean done = refunds.decide(id, approve ? "APPROVED" : "REJECTED", staff);
-        log.info("Refund {}: approve={} by {}, changed={}", id, approve, staff, done);
+    public boolean decide(long id, boolean approve, String manager) {
+        boolean done = refunds.decide(id, approve ? "APPROVED" : "REJECTED", manager, staff.brandOf(manager));
+        log.info("Refund {}: approve={} by {}, changed={}", id, approve, manager, done);
         return done;
     }
 }

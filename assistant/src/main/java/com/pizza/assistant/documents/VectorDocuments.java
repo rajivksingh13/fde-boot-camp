@@ -51,7 +51,11 @@ public class VectorDocuments implements Documents, ApplicationRunner {
         if (!missing.isEmpty()) {
             List<float[]> vectors = embeddings.of(missing.stream().map(Content::text).toList());
             for (int i = 0; i < missing.size(); i++) {
-                db.sql("INSERT INTO assistant.vectors (model, content_hash, embedding) VALUES (:model, :hash, CAST(:vector AS public.vector))")
+                db.sql("""
+                                INSERT INTO assistant.vectors (model, content_hash, embedding)
+                                VALUES (:model, :hash, CAST(:vector AS public.vector))
+                                ON CONFLICT DO NOTHING
+                                """) // another copy may have been faster
                         .param("model", embeddings.model())
                         .param("hash", missing.get(i).hash())
                         .param("vector", asText(vectors.get(i)))

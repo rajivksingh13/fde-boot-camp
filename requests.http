@@ -48,12 +48,12 @@ X-Customer: asha
 
 ### Order API: refunds that wait for a manager
 GET http://localhost:8083/v1/staff/refunds
-X-Staff: meena
+X-Staff: ravi
 
 ### Order API: approve a refund (use an ID from the list above)
 POST http://localhost:8083/v1/staff/refunds/1/decision
 Content-Type: application/json
-X-Staff: meena
+X-Staff: ravi
 
 { "approve": true }
 

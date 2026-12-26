@@ -69,12 +69,13 @@ public class AskService {
         Reader reader = brands.readerOf(ask.customer());
         Work work = new Work(reader.brand(), ask.onText(), toolboxes.forPerson(ask.customer(), reader));
 
-        Optional<String> known = fixed.find(ask.question());
+        String question = PersonalData.hide(ask.question());
+        Optional<String> known = fixed.find(question, conversations.allergy(ask.customer(), ask.conversationId()));
         if (known.isPresent()) {
+            conversations.remember(ask.customer(), ask.conversationId(), new Turn(question, known.get()));
             return work.answer(known.get(), "code");
         }
 
-        String question = PersonalData.hide(ask.question());
         Level level = router.choose(question);
         // A complete, easy question has the same answer for everybody, so it doesn't need the conversation.
         boolean forEverybody = level == Level.LIGHT && AnswerCache.isComplete(question);

@@ -18,24 +18,42 @@ public class Conversations {
     static final int TURNS = 5;
     private static final int MAX_CONVERSATIONS = 1000;
 
-    private final Map<String, List<Turn>> turns = new LinkedHashMap<>(16, 0.75f, true) {
+    /** @param allergy stays true until the end of the conversation, also when the turn itself is forgotten */
+    private record Conversation(List<Turn> turns, boolean allergy) {
+    }
+
+    private static final Conversation EMPTY = new Conversation(List.of(), false);
+
+    private final Map<String, Conversation> conversations = new LinkedHashMap<>(16, 0.75f, true) {
         @Override
-        protected boolean removeEldestEntry(Map.Entry<String, List<Turn>> eldest) {
+        protected boolean removeEldestEntry(Map.Entry<String, Conversation> eldest) {
             return size() > MAX_CONVERSATIONS;
         }
     };
 
     public synchronized List<Turn> history(String customer, String conversationId) {
-        return conversationId == null ? List.of() : turns.getOrDefault(key(customer, conversationId), List.of());
+        return find(customer, conversationId).turns();
+    }
+
+    /** True if the customer has mentioned an allergy in this conversation. */
+    public synchronized boolean allergy(String customer, String conversationId) {
+        return find(customer, conversationId).allergy();
+    }
+
+    private Conversation find(String customer, String conversationId) {
+        return conversationId == null ? EMPTY : conversations.getOrDefault(key(customer, conversationId), EMPTY);
     }
 
     public synchronized void remember(String customer, String conversationId, Turn turn) {
         if (conversationId == null || conversationId.length() > 64) {
             return;
         }
-        List<Turn> all = new ArrayList<>(history(customer, conversationId));
+        Conversation before = find(customer, conversationId);
+        List<Turn> all = new ArrayList<>(before.turns());
         all.add(turn);
-        turns.put(key(customer, conversationId), List.copyOf(all.subList(Math.max(0, all.size() - TURNS), all.size())));
+        conversations.put(key(customer, conversationId), new Conversation(
+                List.copyOf(all.subList(Math.max(0, all.size() - TURNS), all.size())),
+                before.allergy() || FixedAnswers.mentionsAllergy(turn.question())));
     }
 
     /** The customer is part of the key, so nobody can read a conversation of somebody else by guessing its ID. */

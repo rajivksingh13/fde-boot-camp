@@ -26,9 +26,40 @@ class AskServiceTest {
 
     @Test
     void recognisesAllergiesInOtherWords() {
-        for (String question : List.of("Any peanuts in it?", "My son can't eat gluten", "I am lactose intolerant")) {
+        for (String question : List.of("Any peanuts in it?", "My son can't eat gluten", "I am lactose intolerant",
+                "My son is alergic to cheese", "Is there sesame in it?", "Does the Margherita contain milk?",
+                "I can't eat wheat", "Is there soy or egg in it?", "Shellfish makes me very sick", "Mujhe moongfali se elergy hai")) {
             assertEquals("code", service.ask(ask(question, "asha", null)).meta().answeredBy(), question);
         }
+    }
+
+    @Test
+    void remembersAnAllergyUntilTheEndOfTheConversation() {
+        service.ask(ask("My son has a nut allergy", "asha", "chat-1"));
+        for (int i = 0; i < Conversations.TURNS + 1; i++) {
+            assertEquals("model", service.ask(ask("Where is my pizza?", "asha", "chat-1")).meta().answeredBy());
+        }
+
+        for (String question : List.of("So is the Margherita safe for him?", "And the Farmhouse?", "Which one can he order?",
+                "What offers can he eat?")) {
+            assertEquals("code", service.ask(ask(question, "asha", "chat-1")).meta().answeredBy(), question);
+        }
+        assertEquals("model", service.ask(ask("And the Farmhouse?", "asha", "chat-2")).meta().answeredBy());
+    }
+
+    @Test
+    void anOrdinaryQuestionIsNotAnAllergyQuestion() {
+        for (String question : List.of("Is the Paneer Tikka spicy?", "Something without meat, please", "I want a large energy drink")) {
+            assertEquals("model", service.ask(ask(question, "asha", null)).meta().answeredBy(), question);
+        }
+    }
+
+    @Test
+    void hidesIndianPersonalData() {
+        assertEquals("Aadhaar [aadhaar] or [aadhaar]", PersonalData.hide("Aadhaar 1234 5678 9012 or 234567890123"));
+        assertEquals("pay [upi], not [email].", PersonalData.hide("pay asha@okaxis, not asha@example.com."));
+        assertEquals("[phone], [phone], [phone]", PersonalData.hide("987 654 3210, 98765-43210, +919876543210"));
+        assertEquals("Where is order 77? 2 pizzas for 600 rupees", PersonalData.hide("Where is order 77? 2 pizzas for 600 rupees"));
     }
 
     @Test

@@ -9,16 +9,18 @@
 *{box-sizing:border-box}body{margin:auto;max-width:720px;padding:24px 20px;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
 h1{font-size:22px;margin:0 0 4px}p{margin:0 0 18px;color:var(--soft)}ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 li{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--panel);border-radius:12px;padding:12px 14px}li span{flex:1;min-width:180px}
-button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:9px;min-height:42px;padding:8px 14px;cursor:pointer}.yes{background:var(--ok);border-color:var(--ok);color:light-dark(#fff,#121316);font-weight:600}
+button,select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:9px;min-height:42px;padding:8px 14px;cursor:pointer}.yes{background:var(--ok);border-color:var(--ok);color:light-dark(#fff,#121316);font-weight:600}
 </style>
 </head>
 <body>
 <h1>Refunds to approve</h1>
+<p><label>You are <select id="who"><option value="ravi">ravi, Meera's Pizza</option><option value="meena">meena, Night Owl Pizza</option></select></label></p>
 <p>The assistant asked for these. Nothing is paid until you decide.</p>
 <ul id="list" aria-live="polite"></ul>
 <script>
 const list = document.getElementById('list');
-const headers = { 'Content-Type': 'application/json', 'X-Staff': 'meena' };
+const who = document.getElementById('who');
+const headers = () => ({ 'Content-Type': 'application/json', 'X-Staff': who.value });
 
 function message(text) {
   const row = document.createElement('li');
@@ -32,7 +34,7 @@ function button(text, css, refund, approve) {
   b.className = css;
   b.onclick = async () => {
     b.disabled = true;
-    await fetch(`/v1/staff/refunds/${refund.id}/decision`, { method: 'POST', headers, body: JSON.stringify({ approve }) });
+    await fetch(`/v1/staff/refunds/${refund.id}/decision`, { method: 'POST', headers: headers(), body: JSON.stringify({ approve }) });
     load();
   };
   return b;
@@ -40,7 +42,7 @@ function button(text, css, refund, approve) {
 
 async function load() {
   try {
-    const response = await fetch('/v1/staff/refunds', { headers });
+    const response = await fetch('/v1/staff/refunds', { headers: headers() });
     if (!response.ok) throw new Error('HTTP ' + response.status);
     const refunds = await response.json();
     if (!refunds.length) return message('Nothing to decide at the moment.');
@@ -56,6 +58,7 @@ async function load() {
   }
 }
 
+who.onchange = load;
 load();
 setInterval(() => { if (!document.activeElement?.matches('button')) load(); }, 5000);
 </script>

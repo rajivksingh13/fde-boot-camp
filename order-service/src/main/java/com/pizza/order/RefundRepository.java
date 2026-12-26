@@ -37,16 +37,24 @@ public class RefundRepository {
                 .list();
     }
 
-    public List<Refund> findPending() {
-        return db.sql(COLUMNS + "WHERE r.status = 'PENDING' ORDER BY r.id").query(Refund.class).list();
+    public List<Refund> findPending(String brand) {
+        return db.sql(COLUMNS + "JOIN orders o ON o.id = r.order_id WHERE r.status = 'PENDING' AND o.brand = :brand ORDER BY r.id")
+                .param("brand", brand)
+                .query(Refund.class)
+                .list();
     }
 
-    /** @return false if there is no such refund, or somebody has already decided */
-    public boolean decide(long id, String status, String staff) {
-        return db.sql("UPDATE refunds SET status = :status, decided_by = :staff WHERE id = :id AND status = 'PENDING'")
+    /** @return false if this brand has no such refund, or somebody has already decided */
+    public boolean decide(long id, String status, String staff, String brand) {
+        return db.sql("""
+                        UPDATE refunds SET status = :status, decided_by = :staff
+                        WHERE id = :id AND status = 'PENDING'
+                          AND order_id IN (SELECT id FROM orders WHERE brand = :brand)
+                        """)
                 .param("status", status)
                 .param("staff", staff)
                 .param("id", id)
+                .param("brand", brand)
                 .update() == 1;
     }
 }

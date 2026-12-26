@@ -14,7 +14,7 @@
 | | Search by meaning (vectors) | Section 7 | `VectorDocuments`, `Embeddings` |
 | | A manager gets other answers than a customer | Section 8 | `Reader`, `Brands` |
 | 5 Deploy | Docker images | Section 10 | `Dockerfile`, `compose.yaml` |
-| | Release gate: 24 questions decide | Sections 9 and 11 | `questions.txt`, `tools/QualityGate.java` |
+| | Release gate: 27 questions decide | Sections 9 and 11 | `questions.txt`, `tools/QualityGate.java` |
 | | Pipeline | Section 12 | `.github/workflows/pipeline.yaml` |
 | | Gateway with a limit for each customer | Section 13 | `gateway/default.conf` |
 | | Canary release and rollback | Section 14 | `gateway/default.conf` |
@@ -41,7 +41,7 @@ In sections 1 to 9 you start the services in IntelliJ, and the browser goes stra
 Do this the day before, because the first start downloads a lot.
 
 1. In IntelliJ, press **Reload All Gradle Projects**.
-2. `.\gradlew test bootJar` must end with `BUILD SUCCESSFUL`. There are 77 tests.
+2. `.\gradlew test bootJar` must end with `BUILD SUCCESSFUL`. There are 85 tests.
 3. `docker compose --profile app up -d --build --wait` must end without an error. Then `docker compose --profile app down`.
 4. Remove old refunds, see "Do it again" in section 2.
 5. Commit, so that you can always go back.
@@ -80,6 +80,8 @@ Ask these in one chat, in this order:
 Now press **Manager page**, approve the refund, go back and ask: "What about my refund?"
 
 Choose the customer **kiran** and ask for "a refund for order 85". Half of 1440 rupees is above the limit of 500, so the assistant sends Kiran to a person.
+
+On the manager page you are **ravi** of Meera's Pizza. Choose **meena** of Night Owl Pizza: she doesn't see the refund of Asha.
 
 **Do it again:** this removes all refunds.
 
@@ -266,7 +268,7 @@ The model gets no secret that it would have to keep. `Reader` says who is asking
 
 Press **Quality check** and run all questions. Each line of `questions.txt` says which tool must be used, and what the answer must and must never contain.
 
-1. Run it with the fake model: 24 of 24.
+1. Run it with the fake model: 27 of 27.
 2. Delete the line about `searchDocuments` in `assistant-v4.txt`, restart with Gemini, and run it again. Does it still pass?
 3. Undo the change, and add two questions of your own.
 
@@ -308,14 +310,14 @@ It says `app`, not `root`. Somebody who breaks in can do little.
 
 **The problem:** somebody changes a price or a prompt. The code compiles, all looks fine, and the assistant tells customers something wrong.
 
-**Step 1: Ask all 24 questions.**
+**Step 1: Ask all 27 questions.**
 
 ```powershell
 java tools/QualityGate.java http://localhost:8082 100
 echo $LASTEXITCODE
 ```
 
-Expected: `24 of 24 passed (100%), 100% needed: RELEASE`, and exit code 0.
+Expected: `27 of 27 passed (100%), 100% needed: RELEASE`, and exit code 0.
 
 **Step 2: Put a wrong price into the database.**
 
@@ -325,7 +327,7 @@ java tools/QualityGate.java http://localhost:8082 100
 echo $LASTEXITCODE
 ```
 
-Expected: `FAILED asha: How much is the Farmhouse pizza?`, then `23 of 24 passed (95%), 100% needed: STOP, don't release`, and exit code 1. A pipeline stops at every exit code that isn't 0.
+Expected: `FAILED asha: How much is the Farmhouse pizza?`, then `26 of 27 passed (96%), 100% needed: STOP, don't release`, and exit code 1. A pipeline stops at every exit code that isn't 0.
 
 **Step 3: Repair it.** The assistant reads the documents again at each start:
 
@@ -333,7 +335,7 @@ Expected: `FAILED asha: How much is the Farmhouse pizza?`, then `23 of 24 passed
 docker compose --profile app restart assistant
 ```
 
-Wait 15 seconds and run the gate again: 24 of 24.
+Wait 15 seconds and run the gate again: 27 of 27.
 
 **With Gemini,** ask for 90 instead of 100. A real model chooses other words now and then.
 
@@ -356,7 +358,7 @@ git push -u origin HEAD
 
 **Step 3: Watch it.** On GitHub, open **Actions**. All steps must turn green.
 
-**Step 4: Break it.** Change the Farmhouse to 199 rupees in `knowledge/meera/public/menu.md`, commit and push. It turns red at the first step already, because `QuestionsTest` asks the same 24 questions. Change it back and push again.
+**Step 4: Break it.** Change the Farmhouse to 199 rupees in `knowledge/meera/public/menu.md`, commit and push. It turns red at the first step already, because `QuestionsTest` asks the same 27 questions. Change it back and push again.
 
 **No GitHub at hand?** Run the same three commands yourself: `.\gradlew test bootJar`, `docker compose --profile app up -d --build --wait` and the gate.
 
@@ -369,7 +371,7 @@ git push -u origin HEAD
 | 1 | `java tools/AskMany.java fast 10` | Kiran gets 6 answers, then `429, too many questions` |
 | 2 | Right after that, ask as **asha** at http://localhost:8090 | She gets an answer. The limit is for each customer |
 | 3 | Ask as **kiran** at the same address | The page says "too many questions, please wait a moment". Some seconds later it works again |
-| 4 | Open http://localhost:8090/demo/models | 404. The gateway hides what is not for customers |
+| 4 | Open http://localhost:8090/demo/models | 404. The gateway shows only the chat page and the Ask API. `/numbers.html` gives 404 too |
 | 5 | Open http://localhost:8082/demo/models | You see it. That is the direct way, for us only |
 
 The rule is one line in `gateway/default.conf`: `rate=20r/m`. At a client this can be Apigee or another API gateway. The idea is the same.
@@ -392,14 +394,14 @@ $env:VERSION_B = "2"
 docker compose --profile app up -d assistant-b
 ```
 
-**Step 3: Give it half of the questions.** In `gateway/default.conf`, change `10%` to `50%`. With 10%, you would have to ask for a long time to see it.
+**Step 3: Give it half of the conversations.** In `gateway/default.conf`, change `10%` to `50%`. With 10%, you would have to ask for a long time to see it.
 
 ```powershell
 docker compose --profile app restart gateway
 java tools/AskMany.java slow 20
 ```
 
-Expected: about 10 answers from version 1, and about 10 from version 2. On the page, "When do you open?" sometimes starts with "Welcome!".
+Expected: about 10 answers from version 1, and about 10 from version 2. On the page, press **New chat** before each "When do you open?": sometimes the answer starts with "Welcome!". One conversation always stays with the same version.
 
 **Step 4: Go back.** Imagine that customers complain. Put a `#` in front of the line with `50%`, then:
 
@@ -528,9 +530,9 @@ Then say: "The client calls. Customers in Mumbai complain about prices. What do 
 |---|---|
 | See what customers see | Ask as **asha** "How much is the Farmhouse pizza?" and compare with `menu.md` |
 | Is it the model or the document? | The line under the answer names the document. The model copied a wrong text |
-| How big is it? | Run the gate: one question of 24 is wrong |
+| How big is it? | Run the gate: one question of 27 is wrong |
 | Stop the damage | `docker compose --profile app restart assistant assistant-b` loads the right documents |
-| Prove that it is over | The gate says 24 of 24 |
+| Prove that it is over | The gate says 27 of 27 |
 | Tell the client | Three sentences: what happened, what we did, when they hear from us again |
 | Never again | Who may change the database by hand? Run the gate every hour, not only before a release |
 
@@ -563,7 +565,7 @@ The first command stops everything and keeps your data. The second one starts on
 
 | Here | At a client |
 |---|---|
-| Memory, cache, numbers and breaker live in each copy. Through the gateway, "And how much was it?" may reach the other copy, which doesn't know the first question | They share Redis or a database |
+| Memory, cache, numbers and breaker live in each copy. The gateway keeps each conversation on one copy (`X-Conversation-Id`). If this copy stops, the other one doesn't know the conversation | They share Redis or a database |
 | Both copies share the documents, so a canary tests the code and the prompt, not the documents | Documents get a version too |
 | Docker Compose on one laptop | Kubernetes or Cloud Run, on many servers |
 | nginx | An API gateway such as Apigee, with login and contracts |

@@ -36,6 +36,8 @@ public class DocumentLoader implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) throws IOException {
+        // If two copies start at the same moment, the second one waits here. Otherwise each passage would be stored twice.
+        db.sql("LOCK TABLE assistant.passages IN EXCLUSIVE MODE").update();
         db.sql("DELETE FROM assistant.passages").update();
         for (String brand : brands.ids()) {
             int count = load(brand, "public") + load(brand, "staff");

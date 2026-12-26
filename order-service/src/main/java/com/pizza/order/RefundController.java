@@ -3,6 +3,8 @@ package com.pizza.order;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -44,7 +46,7 @@ public class RefundController {
 
     @GetMapping("/v1/staff/refunds")
     public List<Refund> pending(@RequestHeader("X-Staff") String staff) {
-        return refunds.pending();
+        return refunds.pending(staff);
     }
 
     @PostMapping("/v1/staff/refunds/{id}/decision")
@@ -53,5 +55,10 @@ public class RefundController {
         if (!refunds.decide(id, body.approve(), staff)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "No such refund, or it is already decided");
         }
+    }
+
+    @ExceptionHandler(Staff.UnknownStaff.class)
+    public ProblemDetail unknownStaff() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "This person is not a manager");
     }
 }

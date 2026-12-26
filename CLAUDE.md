@@ -19,7 +19,7 @@ On Windows use `.\gradlew`, elsewhere `./gradlew`.
 
 - `order-service`: orders and refunds, PostgreSQL, Flyway. Its API is described in `openapi/order-api.yaml`.
   - `OrderMcpTools` offers the same logic as MCP tools at `/mcp` (protocol 2026-07-28). `McpCaller` finds out who is calling.
-  - `RefundService` holds the money rules. `static/manager.html` is the page where a manager approves.
+  - `RefundService` holds the money rules. `static/manager.html` is the page where a manager approves. `Staff` says which manager belongs to which brand.
 - `assistant`: the Ask API, the chat page (`static/index.html`) and the quality check (`static/quality.html`).
   - `ask`: `AskService` decides who answers: `FixedAnswers` (code), `AnswerCache`, then the light or strong model, then a fallback text. `AskController` has `/v1/ask` (complete) and `/v1/ask/stream` (server-sent events). `Numbers` counts for `static/numbers.html`. `Conversations` is the memory, `PersonalData` hides private data before the model sees it.
   - `model`: `AiModel` with `FakeModel` (default) and `GeminiModel` (Spring AI `ChatClient`). `ModelRouter` chooses the `Level`. `SafeModels` asks the other model if one fails, with a `CircuitBreaker` for each. `GeminiConfig` limits the time and the retries of the Google client.
@@ -42,7 +42,7 @@ Java 21, Gradle 8.14.3, Spring Boot 4.2.1, Spring AI 2.1.1. Spring Boot 4 differ
 1. The assistant never reads the order tables. It calls the order service. Its own tables are in the schema `assistant`.
 2. The customer never comes from the message or from the model. It is never a tool parameter.
 3. Money, permissions and limits are checked in Java, never only in a prompt. The model can request a refund, but there must never be a tool that approves one.
-4. Allergy questions are never answered by a model.
+4. Allergy questions are never answered by a model. After an allergy was mentioned, this also counts for every later question about food in the same conversation.
 5. If facts are missing, say so. Never let the model guess.
 6. Everything must work with `FakeModel`, without a key and without internet.
 7. Never log the text of a question, and never commit a key or a password.
@@ -57,7 +57,7 @@ Java 21, Gradle 8.14.3, Spring Boot 4.2.1, Spring AI 2.1.1. Spring Boot 4 differ
 16. Only answers from documents may be cached, and only for a complete question (`AnswerCache.isComplete`). The model must not see the conversation when it writes such an answer. Never orders, refunds or allergies.
 17. Call a model only through `SafeModels`. If text has already been sent to the customer, never start again with the other model.
 18. Logs are JSON lines in `~/pizza-logs` with a request ID. New values become fields (`addKeyValue`), and never the question or the answer.
-19. A new address that is not for customers must be blocked in `gateway/default.conf`.
+19. The gateway lets through only the chat page and `/v1/ask`. Add an address to `gateway/default.conf` only if it is for customers.
 
 ## Simplified on purpose
 
