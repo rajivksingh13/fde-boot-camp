@@ -2,7 +2,7 @@
 
 **The problem:** the assistant works, on your laptop. Now 420 stores need it, and on Friday night it must not go down.
 
-**Before you start:** finish Day 2. This guide is also the script for the demo: do the sections from top to bottom. The order is the same as on the bootcamp page: first prepare the place (sections 1 to 3), then release safely (sections 4 to 6), then new prices and bad days (sections 7 to 10). More inputs with their expected outputs are in sections 9, 10, 11 and 13 of [TEST_SCENARIOS.md](TEST_SCENARIOS.md).
+**Before you start:** finish Day 2. This guide is also the script for the demo: do the sections from top to bottom. The order is the same as on the bootcamp page: first prepare the place (sections 1 to 3), then release safely (sections 4 to 6), then new prices and bad days (sections 7 to 10). More inputs with their expected outputs are in the part "Day 3" of [TEST_SCENARIOS.md](TEST_SCENARIOS.md).
 
 ## What Day 3 covers
 

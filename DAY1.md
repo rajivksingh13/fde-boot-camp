@@ -15,7 +15,7 @@ Browser --> assistant (8082) --> 2. cache          (same question again)
 
 The project already contains Days 2 and 3 too (documents, refunds, login, guards, containers, Kafka). Today you use some of it. In [DAY2.md](DAY2.md) and [DAY3.md](DAY3.md) you look inside.
 
-More inputs with their expected outputs are in [TEST_SCENARIOS.md](TEST_SCENARIOS.md). For Day 1, use its sections 2, 3, 4 and 8.
+More inputs with their expected outputs are in [TEST_SCENARIOS.md](TEST_SCENARIOS.md). Use its part "Day 1".
 
 ## 1. Before you start
 

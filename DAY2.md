@@ -19,7 +19,7 @@
 | | Responsible AI | Section 13 | `FixedAnswers`, `PersonalData` |
 | All | The exam: 27 questions and 30 attacks | Section 14 | `questions.txt`, `attacks.txt` |
 
-Also used today: memory (`ask/Conversations`) and Gemini (`GeminiModel`). More inputs with their expected outputs are in sections 5, 6 and 7 of [TEST_SCENARIOS.md](TEST_SCENARIOS.md).
+Also used today: memory (`ask/Conversations`) and Gemini (`GeminiModel`). More inputs with their expected outputs are in the part "Day 2" of [TEST_SCENARIOS.md](TEST_SCENARIOS.md).
 
 ```
             sign in --> login (part of the order service) --> token
